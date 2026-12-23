@@ -1,126 +1,74 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>AR Salon Oyunları</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="description" content="Marker tabanlı çok oyunculu artırılmış gerçeklik oyun koleksiyonu: yarış, arena nişancı, sumo, toplama ve yılan. 1-5 kişi aynı Hiro işaretçisine bakar, oyunlar gerçek zeminde belirir.">
-<meta name="theme-color" content="#0b0e14">
-<link rel="stylesheet" href="css/style.css">
+<meta name="description" content="Salonuna kurulan çok oyunculu artırılmış gerçeklik oyunları. Kurulum yok, tarayıcıda açılır.">
+<meta name="theme-color" content="#141c33">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23ffc933'/><text y='74' x='50' text-anchor='middle' font-size='62'>🏁</text></svg>">
+<link rel="preload" href="vendor/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div id="view">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="gl"></canvas>
+</div>
 
-<!-- HOME -->
-<section id="home" class="screen on">
-  <div class="hero">
-    <span class="badge">TARAYICI · AR · 1–5 KİŞİ</span>
-    <h1 class="logo">AR SALON<br><span>OYUNLARI</span></h1>
-    <div class="gamestrip">
-      <span title="Yarış">🏁</span><span title="Toplama">⭐</span><span title="Arena">🔫</span>
-      <span title="Sumo">🤼</span><span title="Yılan">🐍</span><span title="FPS">🎯</span>
-    </div>
-    <p class="sub">6 oyun · kamerayı aç, işaretçiye bak, oyna</p>
+<main id="home" class="screen">
+  <div class="brand"><h1>AR Salon<br>Oyunları</h1><p>Oyun halının üstüne kurulsun.</p></div>
+  <form class="sheet" id="homeform" autocomplete="off">
+    <label class="field"><span>Adın</span><input id="nick" maxlength="12" placeholder="Oyuncu" enterkeyhint="done"></label>
+    <button class="btn main" type="button" id="create">Oda kur</button>
+    <div class="join"><input id="code" maxlength="4" placeholder="ODA KODU" aria-label="Oda kodu" autocapitalize="characters" spellcheck="false"><button class="btn" type="submit" id="join">Katıl</button></div>
+    <div class="links"><button type="button" class="link" id="solo">Tek başına</button><button type="button" class="link" id="howbtn">Nasıl oynanır?</button><a class="link" href="marker.html" target="_blank" rel="noopener">İşaretçi</a></div>
+  </form>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <header class="bar"><button class="icon" id="leave" aria-label="Odadan çık">✕</button><div class="room" id="roombox"><span>Oda</span><b id="roomcode"></b></div><button class="btn small" id="share">Davet et</button></header>
+  <div class="scroll">
+    <section><h2>Oyun</h2><div class="games" id="games"></div><p class="blurb" id="blurb"></p></section>
+    <section id="opts" class="opts"></section>
+    <section><h2>Oyuncular <span id="count"></span></h2><ul class="players" id="players"></ul></section>
   </div>
-  <div class="card home-card">
-    <label class="field"><span>Takma ad</span>
-      <input id="nick" maxlength="12" placeholder="Oyuncu" autocomplete="off">
-    </label>
-    <button id="createbtn" class="btn primary big">🎮&nbsp; Oda Kur</button>
-    <div class="or"><span>veya</span></div>
-    <div class="joinrow">
-      <input id="joincode" maxlength="5" placeholder="ODA KODU" autocomplete="off" inputmode="latin">
-      <button id="joinbtn" class="btn">Katıl</button>
-    </div>
-    <p class="hint">iPhone’da <b>Safari</b>, Android’da <b>Chrome</b>. Kamera için <b>HTTPS</b> gerekir. <a href="marker.html" target="_blank">İşaretçiyi aç →</a></p>
-  </div>
-  <div class="spin"></div>
-</section>
+  <footer class="foot"><button class="btn main" id="toalign">Oyunu kur</button><p id="waithost">Oda sahibi oyunu seçiyor…</p></footer>
+</main>
 
-<!-- LOBBY -->
-<section id="lobby" class="screen">
-  <div class="card">
-    <div class="codebox"><span>ODA KODU</span><div id="roomcode">----</div></div>
+<main id="align" class="screen clear" hidden>
+  <header class="bar"><button class="icon" id="alignback" aria-label="Geri">←</button><div class="seg" id="modeseg"><button data-m="ar">Kamera</button><button data-m="3d">Kamerasız</button></div><span class="icon ghost"></span></header>
+  <div class="aim" id="aim"><i></i><i></i><i></i><i></i></div>
+  <footer class="foot"><div class="status" id="alignmsg"></div><ul class="chips" id="readylist"></ul><button class="btn main" id="start">Başlat</button><p id="waitstart">Oda sahibi başlatacak</p></footer>
+</main>
 
-    <div class="plhdr">Oyun</div>
-    <div id="gamepick" class="gamepick">
-      <button class="gp sel" data-g="race"><i>🏁</i><b>Yarış</b></button>
-      <button class="gp" data-g="collect"><i>⭐</i><b>Toplama</b></button>
-      <button class="gp" data-g="arena"><i>🔫</i><b>Arena</b></button>
-      <button class="gp" data-g="sumo"><i>🤼</i><b>Sumo</b></button>
-      <button class="gp" data-g="snake"><i>🐍</i><b>Yılan</b></button>
-      <button class="gp" data-g="fps"><i>🎯</i><b>FPS</b></button>
-    </div>
+<div id="hud" hidden>
+  <div id="lookzone"></div>
+  <div class="hudtop"><div class="big" id="hudmain"></div><div class="mid" id="hudtime"></div><button class="icon" id="menu" aria-label="Menü">≡</button></div>
+  <ol id="board"></ol>
+  <canvas id="map" width="220" height="176"></canvas>
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="point" hidden></div>
+  <div id="hurt"></div>
+  <div id="pops"></div>
+  <div id="banner"><b></b><span></span></div>
+  <div id="lost"></div>
+  <div id="gauge"></div>
+  <div id="joyzone"><div id="joy"><div id="knob"></div></div></div>
+  <div class="pads"><button class="pad b" id="btnB"></button><button class="pad a" id="btnA"></button></div>
+</div>
 
-    <div class="plhdr">Oyuncular <b id="pcount">0/5</b></div>
-    <div id="players" class="players"></div>
+<main id="result" class="screen dim" hidden>
+  <div class="sheet"><h2 id="resulttitle"></h2><ol class="podium" id="podium"></ol><p class="note" id="resultnote"></p>
+  <div class="row"><button class="btn" id="tolobby">Oyun seç</button><button class="btn main" id="again">Tekrar oyna</button></div></div>
+</main>
 
-    <div id="hostctrls" class="hostctrls">
-      <label class="field inline"><span>Bot</span>
-        <select id="botsel"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option></select>
-      </label>
-      <label id="laprow" class="field inline"><span>Tur</span>
-        <select id="lapsel"><option>1</option><option>2</option><option selected>3</option><option>5</option></select>
-      </label>
-      <button id="startbtn" class="btn primary">Başlat</button>
-    </div>
-    <p id="waithost" class="hint" style="display:none">Host'un başlatması bekleniyor…</p>
-    <button id="leavebtn" class="btn ghost small">Çık</button>
-  </div>
-</section>
-
-<!-- HUD / PLAY -->
-<section id="hud" class="screen">
-  <div class="topbar">
-    <div class="stat"><b id="s0v">-</b><span id="s0l"></span></div>
-    <div class="stat"><b id="s1v">-</b><span id="s1l"></span></div>
-    <div class="stat"><b id="s2v">-</b><span id="s2l"></span></div>
-    <div class="stat" id="s3"><b id="s3v">-</b><span id="s3l"></span></div>
-  </div>
-
-  <div id="mini" class="mini"></div>
-  <canvas id="minimap" class="minimap" width="168" height="168"></canvas>
-
-  <div id="crosshair" class="crosshair" style="display:none"><span></span></div>
-  <div id="fxflash" class="fxflash"></div>
-  <div id="banner" class="banner"></div>
-  <div id="popups" class="popups"></div>
-
-  <div id="markerhint" class="markerhint">
-    <div>📷 <b>Hiro işaretçisine</b> telefonu doğrult</div>
-    <a href="marker.html" target="_blank">İşaretçiyi aç</a>
-  </div>
-
-  <div id="count" class="count"></div>
-
-  <div class="controls">
-    <button id="left" class="pad">◀</button>
-    <button id="fire" class="firebtn" style="display:none">ATEŞ</button>
-    <button id="right" class="pad">▶</button>
-  </div>
-
-  <!-- RESULTS -->
-  <div id="results" class="results">
-    <div class="card">
-      <h2 id="restitle">🏁 Sonuçlar</h2>
-      <div id="resrows" class="resrows"></div>
-      <div class="resbtns">
-        <button id="rematch" class="btn primary">Yeniden</button>
-        <button onclick="location.reload()" class="btn ghost">Çık</button>
-      </div>
-    </div>
-  </div>
-</section>
-
-<div id="camnote" class="camnote"></div>
-<div id="toast" class="toast"></div>
-
-<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.5/aframe/build/aframe-ar.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/net.js"></script>
-<script src="js/game.js"></script>
-<script src="js/modes.js"></script>
-<script src="js/fx.js"></script>
-<script src="js/app.js"></script>
+<dialog id="menudlg"><h2>Menü</h2><button class="btn" id="mview"></button><button class="btn" id="msound"></button><button class="btn danger" id="mquit"></button><button class="btn main" data-close>Devam et</button></dialog>
+<dialog id="how"><h2>Nasıl oynanır?</h2><ol><li>İşaretçi kâğıdını halının ortasına düz koy. Yazıcın yoksa başka bir ekranda tam ekran aç.</li><li>Biri <b>Oda kur</b>’a basar, kodu söyler; diğerleri kodla katılır.</li><li>Herkes telefonunu kâğıda doğrultur. Oyun herkesin telefonunda aynı yere kurulur.</li><li>Soldaki çubukla yönlen, sağdaki düğmelerle oyna. Nişancıda telefonun kendisi silahındır.</li></ol><p>Kâğıt ya da kamera yoksa “Kamerasız” seçeneğiyle aynı odada oynayabilirsin.</p><button class="btn main" data-close>Anladım</button></dialog>
+<dialog id="msg"><h2 id="msgt"></h2><p id="msgp"></p><button class="btn main" data-close>Tamam</button></dialog>
+<div id="busy" hidden><div class="spin"></div><p></p></div>
+<div id="toast" role="status"></div>
+<noscript>Bu oyun için JavaScript gerekir.</noscript>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
