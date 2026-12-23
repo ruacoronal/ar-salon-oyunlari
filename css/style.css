@@ -5,8 +5,12 @@
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+html,body{margin:0;height:100%;color:var(--txt);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;overflow:hidden}
+/* dark base on <html> only (paints BEHIND the AR camera video); body stays transparent
+   so AR.js's <video> (z-index:-1) is never covered by an opaque body background */
+html{background:var(--bg)}
+body{background:transparent}
 
 /* a-scene fills the background */
 a-scene,.ar-scene,canvas.a-canvas{position:fixed!important;inset:0;width:100%!important;height:100%!important;z-index:0}

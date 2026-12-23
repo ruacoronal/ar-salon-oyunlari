@@ -70,11 +70,23 @@
     var iv = setInterval(function () {
       var v = document.getElementById('arjs-video');
       if (v && v.readyState >= 2 && v.videoWidth > 0) { clearInterval(iv); hideCamnote(); }
-      else if (Date.now() - t0 > 8000) {
-        clearInterval(iv);
-        camnote('📷 <b>Kameraya erişilemedi.</b>\n• Kamera iznini ver (adres çubuğundaki 🔒 / kamera simgesi → İzin ver).\n• iPhone’da <b>Safari</b>, Android’da <b>Chrome</b> kullan.\n• Kamerayı kullanan başka uygulama varsa kapat.', true);
-      }
+      else if (Date.now() - t0 > 8000) { clearInterval(iv); diagnoseCamera(); }
     }, 400);
+  }
+  // When AR.js never shows video, probe the camera ourselves to surface the real reason.
+  function diagnoseCamera() {
+    var h = location.hostname, secure = location.protocol === 'https:' || h === 'localhost' || h === '127.0.0.1';
+    if (!secure) { camnote('📷 <b>Sayfa HTTPS değil.</b>\nKamera yalnız https:// adreste açılır.', true); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camnote('📷 <b>Tarayıcı kamerayı desteklemiyor.</b>\niPhone’da Safari, Android’da Chrome dene.', true); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      .then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); camnote('📷 <b>Kamera izni VAR, görüntü gelmedi.</b>\nSayfayı yenile. Sürerse bana bunu söyle.', true); })
+      .catch(function (e) { camnote('📷 <b>Kamera açılamadı</b> (' + e.name + ')\n' + camHint(e.name), true); });
+  }
+  function camHint(n) {
+    if (n === 'NotAllowedError' || n === 'SecurityError') return 'İzin reddedilmiş. iPhone: Ayarlar → Safari → Kamera → “Sor/İzin ver”. Android: adres çubuğundaki 🔒 → İzinler → Kamera → İzin ver. Sonra sayfayı yenile.';
+    if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Arka kamera bulunamadı. Başka tarayıcı/cihaz dene.';
+    if (n === 'NotReadableError') return 'Kamera başka uygulamada açık. Kamerayı kullanan uygulamaları kapat ve yenile.';
+    return 'Sayfayı yenile ve izin ver. Sürerse bana hata adını (' + n + ') söyle.';
   }
 
   function onGameEvent(type, data) {
