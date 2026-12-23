@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>AR Salon Oyunları</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Marker tabanlı çok oyunculu artırılmış gerçeklik oyun koleksiyonu: yarış, arena nişancı, sumo, toplama ve yılan. 1-5 kişi aynı Hiro işaretçisine bakar, oyunlar gerçek zeminde belirir.">
+<meta name="theme-color" content="#0b0e14">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- HOME -->
+<section id="home" class="screen on">
+  <div class="card">
+    <h1>AR&nbsp;<span>SALON</span><br>OYUNLARI</h1>
+    <p class="sub">Kamerayı aç · işaretçiye bak · oyna</p>
+    <label class="field"><span>Takma ad</span>
+      <input id="nick" maxlength="12" placeholder="Oyuncu" autocomplete="off">
+    </label>
+    <button id="createbtn" class="btn primary">Oda Kur</button>
+    <div class="or">veya</div>
+    <div class="joinrow">
+      <input id="joincode" maxlength="5" placeholder="ODA KODU" autocomplete="off" inputmode="latin">
+      <button id="joinbtn" class="btn">Katıl</button>
+    </div>
+    <p class="hint">iPhone + Android tarayıcıda çalışır. Kamera için sayfa <b>HTTPS</b> açılmalı. İşaretçi: <a href="marker.html" target="_blank">Hiro marker'ı aç →</a></p>
+  </div>
+  <div class="spin"></div>
+</section>
+
+<!-- LOBBY -->
+<section id="lobby" class="screen">
+  <div class="card">
+    <div class="codebox"><span>ODA KODU</span><div id="roomcode">----</div></div>
+
+    <div class="plhdr">Oyun</div>
+    <div id="gamepick" class="gamepick">
+      <button class="gp sel" data-g="race"><i>🏁</i><b>Yarış</b></button>
+      <button class="gp" data-g="collect"><i>⭐</i><b>Toplama</b></button>
+      <button class="gp" data-g="arena"><i>🔫</i><b>Arena</b></button>
+      <button class="gp" data-g="sumo"><i>🤼</i><b>Sumo</b></button>
+      <button class="gp" data-g="snake"><i>🐍</i><b>Yılan</b></button>
+      <button class="gp" data-g="fps"><i>🎯</i><b>FPS</b></button>
+    </div>
+
+    <div class="plhdr">Oyuncular <b id="pcount">0/5</b></div>
+    <div id="players" class="players"></div>
+
+    <div id="hostctrls" class="hostctrls">
+      <label class="field inline"><span>Bot</span>
+        <select id="botsel"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option></select>
+      </label>
+      <label id="laprow" class="field inline"><span>Tur</span>
+        <select id="lapsel"><option>1</option><option>2</option><option selected>3</option><option>5</option></select>
+      </label>
+      <button id="startbtn" class="btn primary">Başlat</button>
+    </div>
+    <p id="waithost" class="hint" style="display:none">Host'un başlatması bekleniyor…</p>
+    <button id="leavebtn" class="btn ghost small">Çık</button>
+  </div>
+</section>
+
+<!-- HUD / PLAY -->
+<section id="hud" class="screen">
+  <div class="topbar">
+    <div class="stat"><b id="s0v">-</b><span id="s0l"></span></div>
+    <div class="stat"><b id="s1v">-</b><span id="s1l"></span></div>
+    <div class="stat"><b id="s2v">-</b><span id="s2l"></span></div>
+    <div class="stat" id="s3"><b id="s3v">-</b><span id="s3l"></span></div>
+  </div>
+
+  <div id="mini" class="mini"></div>
+  <canvas id="minimap" class="minimap" width="168" height="168"></canvas>
+
+  <div id="crosshair" class="crosshair" style="display:none"><span></span></div>
+  <div id="fxflash" class="fxflash"></div>
+  <div id="banner" class="banner"></div>
+  <div id="popups" class="popups"></div>
+
+  <div id="markerhint" class="markerhint">
+    <div>📷 <b>Hiro işaretçisine</b> telefonu doğrult</div>
+    <a href="marker.html" target="_blank">İşaretçiyi aç</a>
+  </div>
+
+  <div id="count" class="count"></div>
+
+  <div class="controls">
+    <button id="left" class="pad">◀</button>
+    <button id="fire" class="firebtn" style="display:none">ATEŞ</button>
+    <button id="right" class="pad">▶</button>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results" class="results">
+    <div class="card">
+      <h2 id="restitle">🏁 Sonuçlar</h2>
+      <div id="resrows" class="resrows"></div>
+      <div class="resbtns">
+        <button id="rematch" class="btn primary">Yeniden</button>
+        <button onclick="location.reload()" class="btn ghost">Çık</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.5/aframe/build/aframe-ar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/net.js"></script>
+<script src="js/game.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
