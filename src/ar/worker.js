@@ -1,25 +1,24 @@
 import { Detector, rgbaToGray } from './detector.js';
-import { solvePose } from './pose.js';
+import { FloorTracker } from './floor.js';
 
-const det = new Detector();
-let canvas, ctx, gray, prev = null, misses = 0;
+const det = new Detector(), floor = new FloorTracker();
+let canvas, ctx, gray;
 
 self.onmessage = ({ data }) => {
-  const { id, w, h } = data;
-  let rgba = data.rgba;
-  if (data.bitmap) {
-    if (!canvas || canvas.width !== w || canvas.height !== h) {
-      canvas = new OffscreenCanvas(w, h);
-      ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (data.reset) { floor.reset(); return; }
+  const { id, w, h, q, xp } = data;
+  let g = data.gray;
+  if (!g) {
+    let rgba = data.rgba;
+    if (data.bitmap) {
+      if (!canvas || canvas.width !== w || canvas.height !== h) { canvas = new OffscreenCanvas(w, h); ctx = canvas.getContext('2d', { willReadFrequently: true }); }
+      ctx.drawImage(data.bitmap, 0, 0, w, h); data.bitmap.close();
+      rgba = ctx.getImageData(0, 0, w, h).data;
     }
-    ctx.drawImage(data.bitmap, 0, 0, w, h);
-    data.bitmap.close();
-    rgba = ctx.getImageData(0, 0, w, h).data;
+    g = gray = rgbaToGray(rgba, gray);
   }
-  gray = rgbaToGray(rgba, gray);
-  const m = det.detect(gray, w, h);
-  let pose = m && solvePose(m.corners, w, h, prev);
-  if (pose && pose.err > Math.max(w, h) * 0.012) pose = null;
-  if (pose) { prev = pose; misses = 0; } else if (++misses > 15) prev = null;
-  self.postMessage({ id, pose: pose && { R: pose.R, t: pose.t }, corners: m && m.corners, score: m ? m.score : 0 });
+  if (data.focal && Math.abs(data.focal - floor.focal) > 0.004) { floor.reset(); floor.focal = data.focal; }
+  if (floor.w && (floor.w !== w || floor.h !== h)) floor.reset();       // telefon yan çevrildi
+  const m = det.detect(g, w, h), r = floor.track(g, w, h, m && m.corners, q, xp);
+  self.postMessage({ id, src: r.src, n: r.n, map: r.pts, flat: r.flat, tilt: r.tilt, R: r.R, t: r.t, scale: floor.scale || 0, psi: floor.psi, seen: !!m });
 };

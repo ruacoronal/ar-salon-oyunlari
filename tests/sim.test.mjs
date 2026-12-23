@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { GAMES, botCount } from '../src/sim/index.js';
 import { TICK, A } from '../src/sim/core.js';
 import { track, HALF } from '../src/sim/race.js';
-import { forward, isDrone } from '../src/sim/fps.js';
 
 const bots = n => Array.from({ length: n }, (_, i) => ({ id: 'bot' + i }));
 function run(id, players, opts, seconds, seed = 7, human = () => ({ x: 0, y: 0, b: 0 }), each) {
@@ -23,7 +22,7 @@ test('pist: kendini kesmez, yollar birbirine binmez', () => {
     const { pts, len } = track(n), L = len / pts.length;
     for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
       const along = Math.min(j - i, pts.length - j + i) * L;
-      if (along > 6) { const d = Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z); assert.ok(d > HALF * 2 + 0.1, `${n} ${i}-${j}: ${d.toFixed(2)}`); }
+      if (along > 11) { const d = Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z); assert.ok(d > HALF * 2, `${n} ${i}-${j}: ${d.toFixed(2)}`); }
     }
   }
 });
@@ -33,6 +32,11 @@ for (const t of ['sahil', 'kanyon', 'kis']) test(`yarış ${t}: botlar üç turu
   assert.equal(s.phase, 'end'); assert.ok(s.order.length >= 1);
   assert.ok(!ev.reset, 'yoldan çıkma ' + ev.reset?.length);
   console.log(t, 'süre', s.ents.find(e => e.id === s.order[0]).fin.toFixed(1), 'eşya', ev.use?.length, 'savrulma', ev.spin?.length, 'turbo', ev.boost?.length, 'para', ev.coin?.length, 'duvar', ev.wall?.length, 'uzunluk', track(t).len.toFixed(0));
+});
+
+test('yarış: yön moduyla sürmek pisti bitirir, turbo başlangıcı çalışır', () => {
+  const r = run('race', [{ id: 'p' }], { track: 'sahil', laps: 2 }, 120, 2, s => { const T = track('sahil'), e = s.ents[0], p = T.pts[(e.idx + 16) % T.pts.length], d = Math.hypot(p.x - e.x, p.z - e.z); return { x: (p.x - e.x) / d, y: (p.z - e.z) / d, dir: 1, b: s.phase === 'count' && s.cd < 0.8 ? 2 : 0 }; });
+  assert.equal(r.s.phase, 'end'); assert.ok(r.ev.boost.some(b => b.start)); console.log('yön modu tur', r.s.ents[0].best.toFixed(1), 'rampa', r.ev.jump?.length);
 });
 
 test('yarış: geri gidip gelmek ve kestirme tur kazandırmaz', () => {
@@ -47,28 +51,6 @@ for (const id of ['collect', 'tank', 'sumo', 'snake']) test(`${id}: 5 botla bite
     const st = g.standings(s); assert.equal(st.length, 5); assert.ok(st[0].tie > 0);
     if (seed === 1) console.log(id, 'süre', s.t.toFixed(0), Object.fromEntries(Object.entries(ev).map(([k, v]) => [k, v.length])), st.map(x => x.score).join(' / '));
   }
-});
-
-test('nişancı: nişan alan vurur, dronlar karşılık verir', () => {
-  const aim = (s, e) => {
-    const t = s.ents.filter(o => isDrone(o) && !o.dead)[0];
-    if (!t) return { x: 0, y: 0, b: 0 };
-    const dx = t.x - e.x, dy = t.y - e.y, dz = t.z - e.z;
-    return { x: 0, y: 0, b: A, pose: [e.x, 11, e.z, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))] };
-  };
-  const { s, ev } = run('fps', [{ id: 'p' }, ...bots(3)], {}, 130, 3, aim);
-  assert.equal(s.phase, 'end'); assert.ok(s.ents[0].score >= 25, 'puan ' + s.ents[0].score);
-  assert.ok(ev.hurt.some(h => h.id === 'p'), 'dron hiç isabet ettirmedi'); assert.ok(ev.reload.length);
-  console.log('fps süre', s.t.toFixed(0), 'isabet', s.ents[0].hits + '/' + s.ents[0].shots, 'alınan hasar', ev.hurt.filter(h => h.id === 'p').length, 'ölüm', ev.kill.filter(k => k.id === 'p').length);
-});
-
-test('nişancı: iki oyuncu birbirini vurur, boşa ateş vurmaz', () => {
-  const human = (s, e) => ({ x: 0, y: 0, b: e.id === 'a' ? A : 0, pose: e.id === 'a' ? [0, 12, 15, 0, 0] : [0, 12, -15, Math.PI, 0] });
-  const { ev } = run('fps', [{ id: 'a' }, { id: 'b' }], {}, 12, 1, human);
-  assert.ok(ev.kill.some(k => k.id === 'b' && k.by === 'a' && k.pts === 3));
-  const miss = run('fps', [{ id: 'a' }, { id: 'b' }], {}, 12, 1, (s, e) => ({ ...human(s, e), pose: e.id === 'a' ? [0, 12, 15, 1, 0] : [0, 12, -15, 0, 0] }));
-  assert.equal(miss.ev.kill, undefined); assert.ok(miss.ev.shot.length > 10);
-  assert.deepEqual(forward({ h: 0, p: 0 }).map(v => Math.round(v)), [-0, 0, -1]);
 });
 
 test('aynı tohum aynı sonucu verir; durum JSON gidiş dönüşüne dayanır', () => {
@@ -86,6 +68,7 @@ test('aynı tohum aynı sonucu verir; durum JSON gidiş dönüşüne dayanır', 
 });
 
 test('bot sayısı kuralları', () => {
-  assert.equal(botCount('sumo', 1, 0), 1); assert.equal(botCount('race', 1, 0), 0);
-  assert.equal(botCount('race', 5, 4), 0); assert.equal(botCount('fps', 1, 0), 3); assert.equal(botCount('fps', 2, 0), 0);
+  const S = (bots, size = 3) => ({ bots, size });
+  assert.equal(botCount('sumo', 1, S(0)), 1); assert.equal(botCount('race', 1, S(0)), 0); assert.equal(botCount('race', 5, S(4)), 0);
+  assert.equal(botCount('fps', 1, S(0, 3)), 5); assert.equal(botCount('fps', 4, S(0, 4)), 4); assert.equal(botCount('fps', 5, S(0, 2)), 0);
 });

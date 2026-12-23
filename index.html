@@ -8,11 +8,13 @@
 <meta name="theme-color" content="#141c33">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23ffc933'/><text y='74' x='50' text-anchor='middle' font-size='62'>🏁</text></svg>">
 <link rel="preload" href="vendor/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <div id="view">
   <video id="cam" playsinline muted autoplay></video>
+  <canvas id="xr"></canvas>
   <canvas id="gl"></canvas>
 </div>
 
@@ -22,7 +24,7 @@
     <label class="field"><span>Adın</span><input id="nick" maxlength="12" placeholder="Oyuncu" enterkeyhint="done"></label>
     <button class="btn main" type="button" id="create">Oda kur</button>
     <div class="join"><input id="code" maxlength="4" placeholder="ODA KODU" aria-label="Oda kodu" autocapitalize="characters" spellcheck="false"><button class="btn" type="submit" id="join">Katıl</button></div>
-    <div class="links"><button type="button" class="link" id="solo">Tek başına</button><button type="button" class="link" id="howbtn">Nasıl oynanır?</button><a class="link" href="marker.html" target="_blank" rel="noopener">İşaretçi</a></div>
+    <div class="links"><button type="button" class="link" id="solo">Tek başına</button><button type="button" class="link" id="howbtn">Nasıl oynanır?</button><button type="button" class="link" id="setbtn">Ayarlar</button><a class="link" href="marker.html" target="_blank" rel="noopener">İşaretçi</a></div>
   </form>
 </main>
 
@@ -39,23 +41,47 @@
 <main id="align" class="screen clear" hidden>
   <header class="bar"><button class="icon" id="alignback" aria-label="Geri">←</button><div class="seg" id="modeseg"><button data-m="ar">Kamera</button><button data-m="3d">Kamerasız</button></div><span class="icon ghost"></span></header>
   <div class="aim" id="aim"><i></i><i></i><i></i><i></i></div>
-  <footer class="foot"><div class="status" id="alignmsg"></div><ul class="chips" id="readylist"></ul><button class="btn main" id="start">Başlat</button><p id="waitstart">Oda sahibi başlatacak</p></footer>
+  <footer class="foot"><div class="status" id="alignmsg"></div><p class="floorinfo" id="floorinfo" hidden></p><ul class="chips" id="readylist"></ul><button class="btn main" id="start">Başlat</button><p id="waitstart">Oda sahibi başlatacak</p></footer>
 </main>
 
 <div id="hud" hidden>
   <div id="lookzone"></div>
-  <div class="hudtop"><div class="big" id="hudmain"></div><div class="mid" id="hudtime"></div><button class="icon" id="menu" aria-label="Menü">≡</button></div>
+  <div class="hudtop"><div class="big" id="hudmain"></div><div class="mid" id="hudtime"></div><div class="tools"><button class="icon" id="recenter" aria-label="Ortala" hidden>⌖</button><button class="icon" id="followbtn" aria-label="Takip görünümü" hidden></button><button class="icon" id="menu" aria-label="Menü">≡</button></div></div>
   <ol id="board"></ol>
-  <canvas id="map" width="220" height="176"></canvas>
-  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
-  <div id="point" hidden></div>
+  <canvas id="map" width="240" height="200"></canvas>
+  <div id="cs" hidden>
+    <canvas id="radar" width="220" height="220"></canvas>
+    <button id="cstime" aria-label="Skor tablosu"></button>
+    <ol id="feed"></ol>
+    <div id="cscross"><i></i><i></i><i></i><i></i></div><div id="hitmark"></div><div id="dmgdir"></div>
+    <div id="scope" hidden><i></i><i></i></div>
+    <div id="spec"></div>
+    <div id="progress" hidden><i></i></div>
+    <div id="cash"></div><div id="cashd"></div><div id="vitals"></div><div id="ammo"></div><div id="slots"></div>
+    <button id="buybtn">SATIN AL</button>
+    <div id="flash"></div>
+  </div>
   <div id="hurt"></div>
   <div id="pops"></div>
   <div id="banner"><b></b><span></span></div>
   <div id="lost"></div>
   <div id="gauge"></div>
-  <div id="joyzone"><div id="joy"><div id="knob"></div></div></div>
-  <div class="pads"><button class="pad b" id="btnB"></button><button class="pad a" id="btnA"></button></div>
+  <div id="joyzone"><div id="joy" class="stick"><div id="knob" class="knob"></div></div></div>
+  <div id="aimzone" hidden><div id="aimjoy" class="stick red"><div id="aimknob" class="knob"></div></div></div>
+  <div class="pads"><button class="pad b" id="btnB" data-b="2"></button><button class="pad a" id="btnA" data-b="1"></button></div>
+  <div id="cspads" hidden>
+    <button class="pad fire" data-b="1" data-look aria-label="Ateş"><img src="assets/w-p9.webp" alt=""></button>
+    <button class="pad fire2" data-b="1" data-look aria-label="Ateş"><img src="assets/w-p9.webp" alt=""></button>
+    <button class="pad" id="padreload" data-b="2" aria-label="Doldur"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 107.7 6h-2.6A5.5 5.5 0 1112 6.5V10l6-4.8L12 .5z"/></svg></button>
+    <button class="pad" id="padjump" data-b="4" aria-label="Zıpla"><svg viewBox="0 0 24 24"><path d="M12 3l8 9h-5v4H9v-4H4zM6 19h12v2.5H6z"/></svg></button>
+    <button class="pad" id="padduck" data-b="8" data-toggle aria-label="Çömel"><svg viewBox="0 0 24 24"><path d="M12 21l-8-9h5V8h6v4h5zM6 2.5h12V5H6z"/></svg></button>
+    <button class="pad" id="padscope" data-b="16" aria-label="Dürbün" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 1v8M12 15v8M1 12h8M15 12h8" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button class="pad" id="padhe" data-b="64" aria-label="El bombası" hidden><img src="assets/w-he.webp" alt=""></button>
+    <button class="pad" id="padfl" data-b="128" aria-label="Flaş" hidden><img src="assets/w-flas.webp" alt=""></button>
+    <button class="pad" id="paduse" data-b="32" hidden></button>
+  </div>
+  <div id="buy" hidden><header><h2>Satın al</h2><b id="buycash"></b><button class="icon" id="buyclose" aria-label="Kapat">✕</button></header><div id="buylist"></div></div>
+  <div id="scores" hidden></div>
 </div>
 
 <main id="result" class="screen dim" hidden>
@@ -63,8 +89,9 @@
   <div class="row"><button class="btn" id="tolobby">Oyun seç</button><button class="btn main" id="again">Tekrar oyna</button></div></div>
 </main>
 
-<dialog id="menudlg"><h2>Menü</h2><button class="btn" id="mview"></button><button class="btn" id="msound"></button><button class="btn danger" id="mquit"></button><button class="btn main" data-close>Devam et</button></dialog>
-<dialog id="how"><h2>Nasıl oynanır?</h2><ol><li>İşaretçi kâğıdını halının ortasına düz koy. Yazıcın yoksa başka bir ekranda tam ekran aç.</li><li>Biri <b>Oda kur</b>’a basar, kodu söyler; diğerleri kodla katılır.</li><li>Herkes telefonunu kâğıda doğrultur. Oyun herkesin telefonunda aynı yere kurulur.</li><li>Soldaki çubukla yönlen, sağdaki düğmelerle oyna. Nişancıda telefonun kendisi silahındır.</li></ol><p>Kâğıt ya da kamera yoksa “Kamerasız” seçeneğiyle aynı odada oynayabilirsin.</p><button class="btn main" data-close>Anladım</button></dialog>
+<dialog id="menudlg"><h2>Menü</h2><button class="btn" id="mview"></button><button class="btn" id="msound"></button><button class="btn" id="mset">Ayarlar</button><button class="btn danger" id="mquit"></button><button class="btn main" data-close>Devam et</button></dialog>
+<dialog id="how"><h2>Nasıl oynanır?</h2><ol><li>İşaretçi kâğıdını halının ortasına düz koy. Yazıcın yoksa başka bir ekranda tam ekran aç.</li><li>Biri <b>Oda kur</b>’a basar, kodu söyler; diğerleri kodla katılır.</li><li>Herkes telefonunu kâğıda doğrultur. Oyun herkesin telefonunda aynı yere kurulur.</li><li>Kâğıt bulununca zemin haritası çıkar. Telefonu sağa sola çevir, dünyanın devamı orada.</li><li>Nişancıda telefonu çevirerek nişan al, sol çubukla yürü, ekranı kaydırarak dön. Diğer oyunlarda ekranı kaydırıp iki parmakla yakınlaştırabilirsin.</li></ol><p>Kâğıt ya da kamera yoksa “Kamerasız” seçeneğiyle aynı odada oynayabilirsin.</p><p class="credit">Oda takibi: <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">8th Wall Engine</a> © Niantic Spatial, Inc. “Olduğu gibi” sunulur, garanti verilmez.</p><button class="btn main" data-close>Anladım</button></dialog>
+<dialog id="sets"><h2>Ayarlar</h2><div id="setform" class="opts"></div><button class="btn main" data-close>Tamam</button></dialog>
 <dialog id="msg"><h2 id="msgt"></h2><p id="msgp"></p><button class="btn main" data-close>Tamam</button></dialog>
 <div id="busy" hidden><div class="spin"></div><p></p></div>
 <div id="toast" role="status"></div>

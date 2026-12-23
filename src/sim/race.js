@@ -1,7 +1,8 @@
 import { A, B, base, clamp, collide, countdown, dist, drive, pressed, range, rnd, wrap } from './core.js';
 
-export const HALF = 1.25;           // yol yarı genişliği
-const N = 320;                      // yol örnek sayısı
+export const HALF = 2.05;           // yol yarı genişliği
+const N = 480, SCALE = 2.1;         // yol örnek sayısı, pist ölçeği
+export const GUTTER = 1.1;          // çim şeridi
 
 // Kontrol noktaları; pist kapalı Catmull-Rom eğrisidir.
 const SHAPES = {
@@ -13,7 +14,7 @@ const SHAPES = {
 const cache = {};
 export function track(name) {
   if (cache[name]) return cache[name];
-  const P = SHAPES[name], n = P.length, raw = [];
+  const P = SHAPES[name].map(p => p.map(v => v * SCALE)), n = P.length, raw = [];
   for (let i = 0; i < n; i++) for (let k = 0; k < 40; k++) {
     const t = k / 40, [a, b, c, d] = [-1, 0, 1, 2].map(o => P[(i + o + n) % n]);
     raw.push([0, 1].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)));
@@ -30,14 +31,18 @@ export function track(name) {
   }
   pts.forEach((p, i) => { const a = pts[(i + N - 1) % N], b = pts[(i + 1) % N]; p.h = Math.atan2(b.x - a.x, b.z - a.z); });
   const at = (f, side = 0) => { const p = pts[((Math.round(f * N) % N) + N) % N]; return { x: p.x - Math.cos(p.h) * side, z: p.z + Math.sin(p.h) * side, h: p.h }; };
-  const boxes = [0.14, 0.42, 0.7].flatMap(f => [-0.75, 0, 0.75].map(s => at(f, s)));
-  const pads = [0.27, 0.57, 0.88].map((f, i) => at(f, [0.4, -0.4, 0][i]));
-  const coins = [0.06, 0.21, 0.34, 0.5, 0.64, 0.8].flatMap((f, i) => [0, 1, 2, 3].map(k => at(f + k * 0.012, (i % 2 ? 0.6 : -0.6))));
-  return cache[name] = { name, pts, len, at, boxes, pads, coins };
+  const boxes = [0.14, 0.42, 0.7].flatMap(f => [-1.25, 0, 1.25].map(s => at(f, s)));
+  const pads = [0.27, 0.57, 0.88].map((f, i) => at(f, [0.7, -0.7, 0][i]));
+  const coins = [0.06, 0.21, 0.34, 0.5, 0.64, 0.8].flatMap((f, i) => [0, 1, 2, 3, 4].map(k => at(f + k * 0.01, (i % 2 ? 1 : -1) * (1.1 - k * 0.25))));
+  // Rampa: pistin en düz yerlerinden ikisi (başlangıçtan ve eşyalardan uzak)
+  const bend = i => { let m = 0; for (let k = -10; k <= 26; k += 4) m = Math.max(m, Math.abs(wrap(pts[(i + k + N) % N].h - pts[i].h))); return m; };
+  const cand = [...Array(N).keys()].filter(i => i > 40 && i < N - 40 && [...boxes, ...pads].every(b => Math.hypot(b.x - pts[i].x, b.z - pts[i].z) > 4)).sort((a, b) => bend(a) - bend(b));
+  const r2 = cand.find(i => Math.abs(i - cand[0]) > N / 4), ramps = [cand[0], r2].filter(i => i != null).map(i => ({ ...pts[i], i }));
+  return cache[name] = { name, pts, len, at, boxes, pads, coins, ramps };
 }
 
-export const ITEMS = ['turbo', 'muz', 'roket', 'kalkan'];
-const CAR = { max: 4.7, acc: 6.5, turn: 3.1, grip: 9 };
+export const ITEMS = ['turbo', 'muz', 'roket', 'kalkan', 'simsek', 'yildiz'];
+const CAR = { max: 7.4, acc: 9, turn: 2.75, grip: 9 };
 const nearIdx = (T, e, from, span) => {
   let b = from, bd = Infinity;
   for (let k = -span; k <= span; k++) { const i = (from + k + N * 2) % N, p = T.pts[i], d = (p.x - e.x) ** 2 + (p.z - e.z) ** 2; if (d < bd) { bd = d; b = i; } }
@@ -45,7 +50,7 @@ const nearIdx = (T, e, from, span) => {
 };
 
 function spinOut(s, e, emit, by) {
-  if (e.inv > 0 || e.fin) return;
+  if (e.inv > 0 || e.fin || e.star > 0 || e.y > 0.4) return;
   if (e.sh > 0) { e.sh = 0; e.inv = 0.6; emit('shield', { id: e.id, x: e.x, z: e.z }); return; }
   const lost = Math.min(3, e.coin); e.coin -= lost;
   e.spin = 1.1; e.inv = 2.2; e.boost = 0; e.dr = 0;
@@ -53,15 +58,15 @@ function spinOut(s, e, emit, by) {
 }
 
 export default {
-  id: 'race', name: 'Yarış', icon: '🏁', stick: false, buttons: { A: 'EŞYA', B: 'DRİFT' }, blurb: 'Drift yap, eşya topla, 3 turu ilk sen bitir.', minPlayers: 1,
+  id: 'race', name: 'Yarış', icon: '🏁', stick: false, buttons: { A: 'EŞYA', B: 'DRİFT' }, blurb: 'Drift, rampa ve eşyalarla dolu pistler. Sayı 1’deyken DRİFT’e bas, fırla.', minPlayers: 1,
 
   create(players, o, seed) {
     const T = track(o.track || 'sahil');
     const s = base(players, seed, { track: T.name, laps: o.laps || 3, order: [], over: 0, box: T.boxes.map(() => 0), coin: T.coins.map(() => 0), haz: [], uid: 1 });
     s.ents.forEach((e, i) => {
-      const p = T.at(-(0.022 + 0.017 * i), i % 2 ? 0.55 : -0.55);
-      Object.assign(e, { x: p.x, z: p.z, h: p.h, idx: 0, prog: 0, coin: 0, item: '', dr: 0, ch: 0, boost: 0, sh: 0, off: 0, fin: 0, best: 0, lapAt: 0, wrong: 0, lap: 1 });
-      e.idx = nearIdx(T, e, N - 12, 20)[0]; e.prog = e.idx / N - 1;
+      const p = T.at(-(0.016 + 0.012 * i), i % 2 ? 0.95 : -0.95);
+      Object.assign(e, { x: p.x, z: p.z, h: p.h, idx: 0, prog: 0, coin: 0, item: '', dr: 0, ch: 0, boost: 0, sh: 0, off: 0, fin: 0, best: 0, lapAt: 0, wrong: 0, lap: 1, y: 0, vy: 0, star: 0, slow: 0, sl: 0, sb: 0, tr: 0 });
+      e.idx = nearIdx(T, e, N - 14, 26)[0]; e.prog = e.idx / N - 1;
     });
     return s;
   },
@@ -74,30 +79,47 @@ export default {
 
     for (const e of s.ents) {
       const inp = inputs[e.id] || { x: 0, y: 0, b: 0 };
-      if (!playing) { e.pb = inp.b; continue; }
-      e.boost = Math.max(0, e.boost - dt); e.sh = Math.max(0, e.sh - dt);
+      if (!playing) {
+        // Fırlama: sayı 1'deyken basan turboyla, erken basan patinajla kalkar.
+        if ((inp.b & B) && !(e.pb & B) && !e.sb) e.sb = s.cd < 1 ? 1 : -1;
+        e.pb = inp.b; continue;
+      }
+      if (e.sb) { if (e.sb > 0) { e.boost = 1.1; emit('boost', { id: e.id, x: e.x, z: e.z, start: 1 }); } else e.spin = 0.8; e.sb = 0; }
+      e.boost = Math.max(0, e.boost - dt); e.sh = Math.max(0, e.sh - dt); e.star = Math.max(0, e.star - dt); e.slow = Math.max(0, e.slow - dt);
+      const air = e.y > 0.02 || e.vy > 0;
       const speed = Math.hypot(e.vx, e.vz);
 
       // Drift: basılı tutup dönerken şarj olur, bırakınca turbo verir.
-      const hold = !!(inp.b & B) && !e.fin;
-      if (hold && !e.dr && Math.abs(inp.x) > 0.25 && speed > 2.6 && !e.spin) { e.dr = Math.sign(inp.x); e.ch = 0; emit('drift', { id: e.id }); }
-      if (e.dr) {
-        e.ch = Math.min(1, e.ch + dt * (0.42 + 0.3 * Math.max(0, inp.x * e.dr)));
-        if (!hold || speed < 1.6 || e.spin) { if (e.ch > 0.4 && !e.spin) { e.boost = 0.3 + e.ch * 0.6; emit('boost', { id: e.id, x: e.x, z: e.z }); } e.dr = 0; e.ch = 0; }
+      let sx = inp.x, gas = inp.y < -0.5 ? -1 : 1;
+      if (inp.dir) {
+        // Yön modu: çubuk pistte gidilecek yönü gösterir (dışarıdan bakarken en kolayı).
+        const m = Math.hypot(inp.x, inp.y), d = m > 0.2 ? wrap(Math.atan2(inp.x, inp.y) - e.h) : 0;
+        sx = clamp(-d * 2.2, -1, 1); gas = m > 0.2 ? Math.abs(d) > 2.2 ? 0.25 : 1 : 0;
       }
-      const off = e.off > HALF && !e.boost;
-      const max = CAR.max * (1 + e.coin * 0.012) * (off ? 0.5 : 1) * (e.boost ? 1.38 : 1) * (e.fin ? 0.5 : 1);
-      const steer = e.dr ? clamp(e.dr * 0.62 + inp.x * 0.55, -1.15, 1.15) : inp.x;
-      drive(e, steer, inp.y < -0.5 ? -1 : 1, { max, acc: e.boost ? 22 : off ? 12 : CAR.acc, turn: CAR.turn, grip: e.dr ? 3.2 : CAR.grip }, dt);
+      const hold = !!(inp.b & B) && !e.fin;
+      if (hold && !e.dr && !air && Math.abs(sx) > 0.25 && speed > 3.6 && !e.spin) { e.dr = Math.sign(sx); e.ch = 0; emit('drift', { id: e.id }); }
+      if (e.dr) {
+        e.ch = Math.min(1, e.ch + dt * (0.42 + 0.3 * Math.max(0, sx * e.dr)));
+        if (!hold || speed < 2.2 || e.spin || air) { if (e.ch > 0.4 && !e.spin) { e.boost = 0.3 + e.ch * 0.6; emit('boost', { id: e.id, x: e.x, z: e.z }); } e.dr = 0; e.ch = 0; }
+      }
+      const off = e.off > HALF && !e.boost && !air && !e.star;
+      const max = CAR.max * (1 + e.coin * 0.012) * (off ? 0.5 : 1) * (e.boost ? 1.38 : 1) * (e.fin ? 0.5 : 1) * (e.star ? 1.2 : 1) * (e.slow ? 0.55 : 1);
+      const steer = air ? sx * 0.35 : e.dr ? clamp(e.dr * 0.62 + sx * 0.55, -1.15, 1.15) : sx;
+      drive(e, steer, air ? 1 : gas, { max, acc: e.boost ? 22 : off ? 12 : CAR.acc, turn: CAR.turn, grip: e.dr ? 3.2 : CAR.grip }, dt);
+      if (air) {
+        if ((inp.b & (A | B)) && !(e.pb & (A | B)) && !e.tr) { e.tr = 1; emit('trick', { id: e.id }); }
+        e.vy -= 17 * dt; e.y += e.vy * dt;
+        if (e.y <= 0) { e.y = 0; e.vy = 0; emit('land', { id: e.id, x: e.x, z: e.z }); if (e.tr) { e.boost = Math.max(e.boost, 0.9); e.tr = 0; emit('boost', { id: e.id, x: e.x, z: e.z }); } }
+      } else for (const r of T.ramps) if (dist(e, r) < HALF * 0.95 && speed > 4 && Math.abs(wrap(e.h - r.h)) < 0.9 && Math.abs((e.x - r.x) * Math.sin(r.h) + (e.z - r.z) * Math.cos(r.h)) < 0.45) { e.vy = 5.2 + speed * 0.22; e.dr = 0; emit('jump', { id: e.id, x: e.x, z: e.z }); }
 
       // İlerleme: yalnızca son konumun yakınında aranır, böylece kestirmeyle tur atlanamaz.
-      const [idx, d] = nearIdx(T, e, e.idx, 14);
+      const [idx, d] = nearIdx(T, e, e.idx, 18);
       let step = idx - e.idx; if (step > N / 2) step -= N; else if (step < -N / 2) step += N;
       e.idx = idx; e.off = d; e.prog += step / N;
       const p = T.pts[idx], fwd = e.vx * Math.sin(p.h) + e.vz * Math.cos(p.h);
       e.wrong = fwd < -0.8 ? Math.min(2, e.wrong + dt) : 0;
       // Çim şeridinin dışı bariyerdir: araç kayarak geri döner, yarıştan kopmaz.
-      const lim = HALF + 0.85;
+      const lim = HALF + GUTTER;
       if (d > lim && d <= HALF + 2.1) {
         const nx = (e.x - p.x) / d, nz = (e.z - p.z) / d, out = e.vx * nx + e.vz * nz;
         e.x = p.x + nx * lim; e.z = p.z + nz * lim;
@@ -113,34 +135,37 @@ export default {
           if (lap > s.laps) { e.fin = s.t; s.order.push(e.id); emit('finish', { id: e.id, pos: s.order.length, time: s.t }); }
           else emit('lap', { id: e.id, lap, of: s.laps, time, rec: rec && lap > 2 });
         }
-        for (const pad of T.pads) if (dist(e, pad) < 0.7 && e.boost < 0.5) { e.boost = 0.9; emit('boost', { id: e.id, x: e.x, z: e.z, pad: 1 }); }
+        // Rüzgâr koridoru: öndekinin hemen arkasında kalmak hız kazandırır.
+        const lead = s.ents.some(o => { if (o === e) return false; const d = dist(o, e); return d > 1 && d < 4.6 && Math.abs(wrap(Math.atan2(o.x - e.x, o.z - e.z) - e.h)) < 0.24; });
+        e.sl = lead && speed > 5 && !e.boost ? e.sl + dt : Math.max(0, e.sl - dt * 2); if (e.sl > 1.1) { e.sl = 0; e.boost = 0.7; emit('boost', { id: e.id, x: e.x, z: e.z, slip: 1 }); }
+        if (!air) for (const pad of T.pads) if (dist(e, pad) < 1 && e.boost < 0.5) { e.boost = 0.9; emit('boost', { id: e.id, x: e.x, z: e.z, pad: 1 }); }
         T.boxes.forEach((b, i) => {
-          if (s.box[i] || dist(e, b) > 0.62) return;
+          if (s.box[i] || dist(e, b) > 0.8) return;
           s.box[i] = 4;
           if (!e.item) {
             const behind = this.rank(s).indexOf(e) / Math.max(1, s.ents.length - 1), k = rnd(s);
-            e.item = k < 0.25 + behind * 0.15 ? 'turbo' : k < 0.5 + behind * 0.3 ? 'roket' : k < 0.8 ? 'muz' : 'kalkan';
+            const W = { turbo: 2 + behind * 2, roket: 2 + behind * 2, muz: 3 - behind * 2, kalkan: 2 - behind, simsek: behind > 0.6 ? 1.2 : 0, yildiz: behind > 0.45 ? behind * 1.6 : 0 }; let t = k * Object.values(W).reduce((a, b) => a + b); for (const it in W) { t -= W[it]; if (t <= 0) { e.item = it; break; } } e.item ||= 'turbo';
           }
           emit('box', { id: e.id, item: e.item, x: b.x, z: b.z });
         });
-        T.coins.forEach((c, i) => { if (!s.coin[i] && dist(e, c) < 0.55) { s.coin[i] = 8; e.coin = Math.min(10, e.coin + 1); emit('coin', { id: e.id, x: c.x, z: c.z }); } });
+        T.coins.forEach((c, i) => { if (!s.coin[i] && dist(e, c) < 0.75 && e.y < 0.6) { s.coin[i] = 8; e.coin = Math.min(10, e.coin + 1); emit('coin', { id: e.id, x: c.x, z: c.z }); } });
         if (pressed(e, inp, A) && e.item && !e.spin) this.use(s, e, emit);
       }
       e.pb = inp.b;
     }
 
     if (playing) {
-      collide(s.ents, 0.42, 0.5, (a, b, v, x, z) => { if (v > 1.4) emit('crash', { ids: [a.id, b.id], x, z, v }); });
+      collide(s.ents.filter(e => e.y < 0.5), 0.46, 0.5, (a, b, v, x, z) => { if (v > 1.6) emit('crash', { ids: [a.id, b.id], x, z, v }); for (const [p, q] of [[a, b], [b, a]]) if (p.star && !q.star) spinOut(s, q, emit, p.id); });
       s.haz = s.haz.filter(h => {
         h.life -= dt; h.arm = Math.max(0, h.arm - dt);
         if (h.k === 'roket') {
-          const tgt = s.ents.filter(e => e.id !== h.by && !e.fin && dist(e, h) < 3.2 && Math.abs(wrap(Math.atan2(e.x - h.x, e.z - h.z) - h.h)) < 1.2).sort((a, b) => dist(a, h) - dist(b, h))[0];
-          h.idx = nearIdx(T, h, h.idx, 14)[0];
+          const tgt = s.ents.filter(e => e.id !== h.by && !e.fin && dist(e, h) < 4.6 && Math.abs(wrap(Math.atan2(e.x - h.x, e.z - h.z) - h.h)) < 1.2).sort((a, b) => dist(a, h) - dist(b, h))[0];
+          h.idx = nearIdx(T, h, h.idx, 18)[0];
           const g = tgt || T.pts[(h.idx + 7) % N];
           h.h = wrap(h.h + clamp(wrap(Math.atan2(g.x - h.x, g.z - h.z) - h.h), -7 * dt, 7 * dt));
-          h.x += Math.sin(h.h) * 9.5 * dt; h.z += Math.cos(h.h) * 9.5 * dt;
+          h.x += Math.sin(h.h) * 14 * dt; h.z += Math.cos(h.h) * 14 * dt;
         }
-        const hit = s.ents.find(e => !e.fin && (e.id !== h.by || !h.arm) && !e.inv && dist(e, h) < 0.55);
+        const hit = s.ents.find(e => !e.fin && (e.id !== h.by || !h.arm) && !e.inv && e.y < 0.5 && dist(e, h) < 0.62);
         if (hit) spinOut(s, hit, emit, h.by);
         return !hit && h.life > 0;
       });
@@ -154,7 +179,9 @@ export default {
     const it = e.item; e.item = '';
     const fx = Math.sin(e.h), fz = Math.cos(e.h), h = { id: s.uid++, by: e.id, idx: e.idx, h: e.h };
     if (it === 'turbo') { e.boost = 1.5; emit('boost', { id: e.id, x: e.x, z: e.z }); }
-    if (it === 'kalkan') e.sh = 7;
+    if (it === 'kalkan') e.sh = 8;
+    if (it === 'yildiz') { e.star = 5; e.spin = 0; }
+    if (it === 'simsek') for (const o of s.ents) if (o !== e && !o.fin && !o.star) { if (o.sh > 0) o.sh = 0; else { o.slow = 2.4; o.boost = 0; o.coin = Math.max(0, o.coin - 1); emit('zap', { id: o.id, x: o.x, z: o.z }); } }
     if (it === 'muz') s.haz.push({ ...h, k: 'muz', x: e.x - fx * 0.95, z: e.z - fz * 0.95, life: 40, arm: 1.2 });
     if (it === 'roket') s.haz.push({ ...h, k: 'roket', x: e.x + fx * 0.8, z: e.z + fz * 0.8, life: 3.5, arm: 9 });
     emit('use', { id: e.id, item: it, x: e.x, z: e.z });
@@ -164,21 +191,22 @@ export default {
 
   bot(s, e, m) {
     const T = track(s.track), v = Math.hypot(e.vx, e.vz);
-    m.side ??= (e.i - 2) * 0.22; m.wait ??= 1 + e.i * 0.7;
-    const look = 5 + Math.round(v * 1.25), p = T.pts[(e.idx + look) % N];
+    m.side ??= (e.i - 2) * 0.45; m.wait ??= 1 + e.i * 0.7;
+    const look = 8 + Math.round(v * 1.55), p = T.pts[(e.idx + look) % N];
     let side = m.side;
-    for (const h of s.haz) if (h.k === 'muz' && dist(e, h) < 2.4) side = -Math.sign((h.x - T.pts[h.idx].x) || 1) * 0.6;
+    for (const h of s.haz) if (h.k === 'muz' && dist(e, h) < 4) { const q = T.pts[h.idx], o = (h.x - q.x) * -Math.cos(q.h) + (h.z - q.z) * Math.sin(q.h); side = o > 0 ? o - 1.3 : o + 1.3; }
     const tx = p.x - Math.cos(p.h) * side, tz = p.z + Math.sin(p.h) * side;
     const d = -wrap(Math.atan2(tx - e.x, tz - e.z) - e.h);
     // Botlar arada gaz keser: insan oyuncuyla başa baş kalsınlar.
     const lead = s.ents.filter(o => !o.id.startsWith('bot')).reduce((q, o) => Math.max(q, o.prog), -9);
     m.k = ((m.k || 0) + 1) % 10;
-    const ease = lead > -9 && e.prog > lead + 0.09 && m.k < 3;
-    let b = 0;
+    const ease = lead > -9 && e.prog > lead + 0.05 && m.k < 4;
+    let b = 0; if (s.phase === 'count') return { x: 0, y: 1, b: 0 };
+    if (e.y > 0.5 && e.i % 2 && m.k === 0) b |= B;
     if (e.item) { m.wait -= 1 / 60; if (m.wait < 0) { b |= A; m.wait = 1.5 + (e.i * 0.8); } }
-    const far = T.pts[(e.idx + 20) % N], sharp = Math.abs(d) > 0.3 && v > 3.5 && Math.abs(wrap(far.h - e.h)) > 0.75;
+    const far = T.pts[(e.idx + 26) % N], sharp = Math.abs(d) > 0.28 && v > 4.5 && Math.abs(wrap(far.h - e.h)) > 0.75;
     if (e.dr ? Math.abs(d) > 0.18 || e.ch < 0.42 : sharp) b |= B;
-    return { x: clamp(d * 2.4, -1, 1), y: ease || (Math.abs(d) > 0.9 && v > 3) ? -1 : 1, b };
+    return { x: clamp(d * 2.4, -1, 1), y: ease || (Math.abs(d) > 0.9 && v > 4) ? -1 : 1, b };
   },
 
   standings(s) {

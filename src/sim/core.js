@@ -56,16 +56,16 @@ export function driveToward(e, inp, c, dt) {
 }
 
 /** Araçları birbirinden ayırır ve momentum aktarır. */
-export function collide(list, r, bounce, onHit) {
+export function collide(list, r, bounce, onHit, mass = () => 1) {
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1e-4;
     if (d >= 2 * r) continue;
-    const nx = dx / d, nz = dz / d, push = (2 * r - d) / 2;
-    a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
+    const nx = dx / d, nz = dz / d, ma = mass(a), mb = mass(b), ka = 2 * mb / (ma + mb), kb = 2 - ka, push = (2 * r - d) / 2;
+    a.x -= nx * push * ka; a.z -= nz * push * ka; b.x += nx * push * kb; b.z += nz * push * kb;
     const v = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
     if (v <= 0) continue;
     const k = v * (1 + bounce) / 2;
-    a.vx -= nx * k; a.vz -= nz * k; b.vx += nx * k; b.vz += nz * k;
+    a.vx -= nx * k * ka; a.vz -= nz * k * ka; b.vx += nx * k * kb; b.vz += nz * k * kb;
     onHit?.(a, b, v, (a.x + b.x) / 2, (a.z + b.z) / 2, nx, nz);
   }
 }

@@ -65,11 +65,11 @@ export function tank(color) {
     ...[0.33, -0.33].map(x => part(box(0.2, 0.25, 1.06, 0.12), TIRE, [x, 0.14, 0])), ...wheels,
     part(box(0.5, 0.2, 0.92, 0.08), color, [0, 0.27, 0]), part(box(0.78, 0.05, 0.98, 0.025), dark, [0, 0.31, 0]),
     part(box(0.2, 0.05, 0.06, 0.02), CREAM, [0.18, 0.33, 0.44]), part(box(0.2, 0.05, 0.06, 0.02), CREAM, [-0.18, 0.33, 0.44]),
-    part(cyl(0.24, 0.29, 0.2, 20), lite, [0, 0.44, -0.06]), part(cyl(0.24, 0.24, 0.02, 20), dark, [0, 0.545, -0.06]),
-    part(cyl(0.1, 0.1, 0.05, 14), INK, [0, 0.57, -0.12]),
   ])));
-  g.gun = mesh(fuse([part(cyl(0.065, 0.075, 0.5, 14), INK, [0, 0, 0.25], [HP, 0, 0]), part(cyl(0.1, 0.1, 0.13, 14), lite, [0, 0, 0.5], [HP, 0, 0])]));
-  g.gun.position.set(0, 0.45, 0.12); g.add(g.gun);
+  g.turret = new T.Group(); g.add(g.turret);
+  g.turret.add(mesh(fuse([part(cyl(0.25, 0.3, 0.2, 20), lite, [0, 0.44, 0]), part(cyl(0.25, 0.25, 0.02, 20), dark, [0, 0.545, 0]), part(cyl(0.1, 0.1, 0.05, 14), INK, [0, 0.57, -0.08]), part(box(0.2, 0.12, 0.2, 0.04), dark, [0, 0.45, -0.28])])));
+  g.gun = mesh(fuse([part(cyl(0.065, 0.075, 0.56, 14), INK, [0, 0, 0.28], [HP, 0, 0]), part(cyl(0.1, 0.1, 0.13, 14), lite, [0, 0, 0.56], [HP, 0, 0])]));
+  g.gun.position.set(0, 0.45, 0.16); g.turret.add(g.gun);
   return g;
 }
 
@@ -83,46 +83,6 @@ export function snakeHead(color) {
 }
 export const snakeRing = color => fuse([part(ball(0.29, 14), color, [0, 0.27, 0], [0, 0, 0], [1, 0.88, 1])]);
 
-export function drone(color) {
-  const g = new T.Group();
-  g.add(mesh(fuse([
-    part(ball(0.72, 22), CREAM, [0, 0, 0], [0, 0, 0], [1, 0.72, 1]),
-    part(new T.TorusGeometry(0.72, 0.11, 10, 30), color, [0, 0, 0], [HP, 0, 0]),
-    part(ball(0.4, 18), INK, [0, -0.02, -0.46], [0, 0, 0], [1, 0.8, 0.7]),
-    part(cyl(0.06, 0.06, 0.3, 8), INK, [0, 0.6, 0]), part(ball(0.1, 10), color, [0, 0.8, 0]),
-    ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].flatMap(([x, z]) => [part(box(0.12, 0.08, 0.7, 0.03), INK, [x * 0.8, 0.12, z * 0.8], [0, Math.atan2(x, z), 0]), part(cyl(0.09, 0.09, 0.22, 10), color, [x * 1.05, 0.2, z * 1.05])]),
-  ])));
-  g.eye = mesh(ball(0.17, 14), new T.MeshBasicMaterial({ color: '#ff4a30' }), false); g.eye.position.set(0, 0, -0.68); g.add(g.eye);
-  const blade = once('blade', () => new T.CircleGeometry(0.52, 20).rotateX(-HP)), bm = once('bladeM', () => new T.MeshBasicMaterial({ color: '#dfe8f3', transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false }));
-  for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const b = new T.Mesh(blade, bm); b.position.set(x * 1.05, 0.33, z * 1.05); g.add(b); }
-  return g;
-}
-
-/** Rakip insan: telefonunun durduğu yerde kask, gövde ve blaster. */
-export function trooper(color) {
-  const g = new T.Group(), dark = shade(color, 0.6);
-  g.add(mesh(fuse([
-    part(ball(1.15, 24), color, [0, 0, 0.5]), part(new T.SphereGeometry(1.2, 22, 10, HP - 1 + Math.PI, 2, 1.1, 0.72), INK, [0, 0, 0.5]),
-    part(box(0.3, 0.4, 2, 0.14), CREAM, [0, 1.05, 0.6]),
-    part(new T.CapsuleGeometry(1.2, 2.6, 8, 20), dark, [0, -3.6, 0.6]), part(box(1.9, 1.7, 0.7, 0.3), color, [0, -3, -0.35]),
-    part(new T.TorusGeometry(1.22, 0.16, 8, 26), CREAM, [0, -4.7, 0.6], [HP, 0, 0]),
-    part(new T.CapsuleGeometry(0.42, 1.7, 6, 12), color, [1.25, -2.6, -0.5], [1.15, 0, -0.25]), part(new T.CapsuleGeometry(0.42, 1.7, 6, 12), color, [-1.25, -2.6, -0.5], [1.15, 0, 0.25]),
-    part(box(0.6, 0.7, 2.6, 0.2), INK, [0.5, -2, -1.9]), part(cyl(0.2, 0.2, 1, 12), '#ffc933', [0.5, -1.9, -3.4], [HP, 0, 0]),
-  ])));
-  return g;
-}
-
-export function blaster() {
-  const g = new T.Group();
-  g.add(mesh(fuse([
-    part(box(0.2, 0.24, 0.78, 0.07), '#f4f1e8', [0, 0, 0]), part(box(0.21, 0.09, 0.5, 0.03), '#f0442e', [0, 0.03, -0.06]),
-    part(box(0.15, 0.36, 0.18, 0.06), INK, [0, -0.24, 0.2], [0.28, 0, 0]), part(cyl(0.07, 0.085, 0.42, 16), INK, [0, 0.03, -0.55], [HP, 0, 0]),
-    part(cyl(0.105, 0.105, 0.1, 16), '#ffc933', [0, 0.03, -0.72], [HP, 0, 0]), part(box(0.07, 0.09, 0.36, 0.03), INK, [0, 0.17, 0]),
-    part(box(0.04, 0.07, 0.04, 0.01), '#ffc933', [0, 0.24, -0.14]), part(cyl(0.09, 0.09, 0.2, 14), '#2fb4f0', [0, -0.13, -0.18], [0, 0, 0]),
-  ]), toy, false));
-  return g;
-}
-
 function starShape(R, r, n = 5) { const s = new T.Shape(); for (let i = 0; i < n * 2; i++) { const a = i / n * Math.PI + HP, q = i % 2 ? r : R; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } s.closePath(); return s; }
 export const star = (color, k = 1) => fuse([part(new T.ExtrudeGeometry(starShape(0.34 * k, 0.17 * k), { depth: 0.1, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 }), color, [0, 0, -0.05])]);
 export const coin = () => fuse([part(cyl(0.24, 0.24, 0.07, 24), '#ffb81c', [0, 0, 0], [HP, 0, 0]), part(cyl(0.17, 0.17, 0.085, 20), '#ffd95e', [0, 0, 0], [HP, 0, 0])]);
@@ -131,6 +91,12 @@ export const banana = () => fuse([-1, 0, 1].map(k => part(new T.TorusGeometry(0.
 export const rocket = () => fuse([part(cyl(0.12, 0.14, 0.5, 14), '#f4f1e8', [0, 0, 0], [HP, 0, 0]), part(new T.ConeGeometry(0.12, 0.24, 14), '#f0442e', [0, 0, 0.37], [HP, 0, 0]), ...[0, 1, 2].map(i => part(box(0.03, 0.22, 0.18, 0.01), '#f0442e', [Math.sin(i * 2.09) * 0.15, Math.cos(i * 2.09) * 0.15, -0.2], [0, 0, -i * 2.09]))]);
 export const heart = () => { const s = new T.Shape(); s.moveTo(0, -0.3); s.bezierCurveTo(-0.5, 0.05, -0.3, 0.4, 0, 0.16); s.bezierCurveTo(0.3, 0.4, 0.5, 0.05, 0, -0.3); return fuse([part(new T.ExtrudeGeometry(s, { depth: 0.12, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 }), '#f0442e', [0, 0, -0.06])]); };
 export const triple = () => fuse([-1, 0, 1].map(k => part(ball(0.14, 12), '#ffb81c', [k * 0.2, Math.abs(k) * -0.08, 0])).concat(part(box(0.7, 0.08, 0.2, 0.03), INK, [0, -0.24, 0])));
+export const crate = () => fuse([part(box(0.95, 0.85, 0.95, 0.06), '#b8803f', [0, 0.42, 0]), ...[0.4, -0.4].flatMap(k => [part(box(0.12, 0.9, 0.12, 0.03), '#8a5a28', [k, 0.44, 0.4]), part(box(0.12, 0.9, 0.12, 0.03), '#8a5a28', [k, 0.44, -0.4]), part(box(1, 0.12, 0.12, 0.03), '#8a5a28', [0, 0.8, k]), part(box(0.12, 0.12, 1, 0.03), '#8a5a28', [k, 0.8, 0])])]);
+export const barrel = () => fuse([part(cyl(0.42, 0.42, 0.95, 20), '#e0402c', [0, 0.48, 0]), ...[0.1, 0.48, 0.86].map(y => part(new T.TorusGeometry(0.42, 0.045, 8, 22), '#8f2015', [0, y, 0], [HP, 0, 0])), part(cyl(0.36, 0.36, 0.03, 18), '#ffc933', [0, 0.965, 0]), part(box(0.5, 0.3, 0.05, 0.02), '#ffc933', [0, 0.5, 0.41])]);
+export const magnet = () => fuse([part(new T.TorusGeometry(0.24, 0.09, 10, 18, Math.PI), '#e0402c', [0, 0.05, 0]), ...[0.24, -0.24].flatMap(x => [part(cyl(0.09, 0.09, 0.2, 12), '#e0402c', [x, -0.05, 0]), part(cyl(0.092, 0.092, 0.12, 12), '#f2f4f8', [x, -0.2, 0])])]);
+export const boltIcon = c => { const s = new T.Shape(); [[0.06, 0.38], [-0.24, -0.04], [-0.03, -0.04], [-0.08, -0.38], [0.24, 0.08], [0.03, 0.08]].forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); s.closePath(); return fuse([part(new T.ExtrudeGeometry(s, { depth: 0.1, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }), c, [0, 0, -0.05])]); };
+export const gem = c => fuse([part(new T.OctahedronGeometry(0.3), c, [0, 0, 0], [0, 0, 0], [1, 1.25, 1])]);
+export const ghost = () => fuse([part(new T.SphereGeometry(0.26, 16, 10, 0, 6.29, 0, HP), '#f2f4ff', [0, 0, 0]), part(cyl(0.26, 0.29, 0.3, 16), '#f2f4ff', [0, -0.15, 0]), part(ball(0.05, 8), INK, [0.1, 0.02, 0.24]), part(ball(0.05, 8), INK, [-0.1, 0.02, 0.24])]);
 export const food = () => fuse([part(ball(0.2, 14), '#f0442e'), part(cyl(0.02, 0.02, 0.12, 6), '#7a5a2a', [0, 0.23, 0]), part(ball(0.07, 8), '#43b85c', [0.08, 0.25, 0], [0, 0, 0], [1.4, 0.5, 0.8])]);
 
 export function canvasTexture(w, h, draw) {

@@ -1,23 +1,23 @@
 import { A, base, clamp, countdown, dist, nearest, range, rnd, wrap } from './core.js';
 
-export const R = 9;
+export const R = 12.5;
 export const GAP = 0.34;             // gövde halkaları arası
-const WIN = 3, V = 3.6;
+const WIN = 3, V = 4.6;
 
 const food = (s, x, z, big = 0) => { if (x == null) { const a = range(s, 0, 6.283), d = Math.sqrt(rnd(s)) * (R - 1); x = Math.cos(a) * d; z = Math.sin(a) * d; } s.food.push({ id: s.uid++, x: +x.toFixed(2), z: +z.toFixed(2), big }); };
 function start(s) {
-  s.rest = 0; s.food = [];
+  s.rest = 0; s.food = []; s.pow = []; s.next = 6;
   s.ents.forEach((e, i) => {
     const a = (i + s.round * 0.5) / s.ents.length * 6.283;
-    Object.assign(e, { x: Math.sin(a) * 6, z: Math.cos(a) * 6, h: wrap(a + Math.PI / 2 + 0.4), dead: 0, len: 9, tail: [], boost: 0 });
+    Object.assign(e, { x: Math.sin(a) * 8.5, z: Math.cos(a) * 8.5, h: wrap(a + Math.PI / 2 + 0.4), dead: 0, len: 9, tail: [], boost: 0, gh: 0, mag: 0 });
   });
-  for (let i = 0; i < 10; i++) food(s);
+  for (let i = 0; i < 16; i++) food(s);
 }
 
 function blocked(s, e, x, z, r = 0.42) {
   if (Math.hypot(x, z) > R - 0.25) return 'duvar';
   for (const o of s.ents) {
-    if (o.dead) continue;
+    if (o.dead || (e.gh > 0 && o !== e)) continue;
     if (o !== e && Math.hypot(o.x - x, o.z - z) < r) return o.id;
     for (let i = o === e ? 10 : 0; i < o.tail.length; i += 2) if (Math.hypot(o.tail[i] - x, o.tail[i + 1] - z) < r) return o.id;
   }
@@ -25,9 +25,9 @@ function blocked(s, e, x, z, r = 0.42) {
 }
 
 export default {
-  id: 'snake', name: 'Yılan', icon: '🐍', stick: true, buttons: { A: 'HIZLAN' }, blurb: 'Yem ye, uza, rakibi gövdene çarptır. 3 raunt alan kazanır.', minPlayers: 2,
+  id: 'snake', name: 'Yılan', icon: '🐍', stick: true, buttons: { A: 'HIZLAN' }, blurb: 'Yem ye, uza, rakibi gövdene çarptır. Hayalet ve mıknatısı kap. 3 raunt alan kazanır.', minPlayers: 2,
 
-  create(players, o, seed) { const s = base(players, seed, { round: 1, uid: 1, food: [] }); s.ents.forEach(e => { e.w = 0; e.eat = 0; }); start(s); return s; },
+  create(players, o, seed) { const s = base(players, seed, { round: 1, uid: 1, food: [], pow: [] }); s.ents.forEach(e => { e.w = 0; e.eat = 0; }); start(s); return s; },
 
   step(s, inputs, dt, emit) {
     if (!countdown(s, dt, emit)) return;
@@ -43,26 +43,28 @@ export default {
     for (const e of s.ents) {
       if (e.dead) continue;
       const inp = inputs[e.id] || { x: 0, y: 0, b: 0 };
-      if (Math.hypot(inp.x, inp.y) > 0.25) e.h = wrap(e.h + clamp(wrap(Math.atan2(inp.x, inp.y) - e.h), -4.6 * dt, 4.6 * dt));
+      if (Math.hypot(inp.x, inp.y) > 0.25) e.h = wrap(e.h + clamp(wrap(Math.atan2(inp.x, inp.y) - e.h), -6 * dt, 6 * dt));
       const fast = (inp.b & A) && e.len > 7;
-      e.boost = fast ? 1 : 0;
+      e.boost = fast ? 1 : 0; e.gh = Math.max(0, e.gh - dt); e.mag = Math.max(0, e.mag - dt);
       if (fast) e.len = Math.max(7, e.len - 2.2 * dt);
       const v = V * (fast ? 1.65 : 1);
       e.vx = Math.sin(e.h) * v; e.vz = Math.cos(e.h) * v; e.x += e.vx * dt; e.z += e.vz * dt;
       const T = e.tail;
       if (!T.length || Math.hypot(T[0] - e.x, T[1] - e.z) >= GAP) T.unshift(+e.x.toFixed(2), +e.z.toFixed(2));
       const n = Math.floor(e.len) * 2; if (T.length > n) T.length = n;
-      s.food = s.food.filter(f => { if (dist(f, e) > 0.6) return true; e.len = Math.min(60, e.len + (f.big ? 1 : 2)); e.eat++; emit('eat', { id: e.id, x: f.x, z: f.z }); return false; });
+      const pi = s.pow.findIndex(p => dist(p, e) < 0.85); if (pi >= 0) { const [p] = s.pow.splice(pi, 1); e[p.k === 'hayalet' ? 'gh' : 'mag'] = 6; emit('power', { id: e.id, k: p.k, x: p.x, z: p.z }); }
+      s.food = s.food.filter(f => { const d = dist(f, e); if (e.mag && d < 4) { f.x += (e.x - f.x) / d * 9 * dt; f.z += (e.z - f.z) / d * 9 * dt; } if (d > 0.65) return true; e.len = Math.min(60, e.len + (f.big ? 1 : 2)); e.eat++; emit('eat', { id: e.id, x: f.x, z: f.z }); return false; });
       const by = blocked(s, e, e.x, e.z);
       if (by) died.push([e, by]);
       e.pb = inp.b;
     }
     for (const [e, by] of died) {
       e.dead = 1; emit('die', { id: e.id, by: by === 'duvar' ? '' : by, x: e.x, z: e.z });
-      for (let i = 0; i < e.tail.length && s.food.length < 32; i += 6) food(s, e.tail[i], e.tail[i + 1], 1);
+      for (let i = 0; i < e.tail.length && s.food.length < 40; i += 6) food(s, e.tail[i], e.tail[i + 1], 1);
       e.tail = [];
     }
-    if (s.food.length < 8) food(s);
+    if (s.food.length < 14) food(s);
+    if ((s.next -= dt) <= 0) { s.next = 8; if (s.pow.length < 2) { const a = range(s, 0, 6.283), d = range(s, 1, R - 2); s.pow.push({ id: s.uid++, k: rnd(s) < 0.5 ? 'hayalet' : 'miknatis', x: Math.cos(a) * d, z: Math.sin(a) * d }); } }
     const live = s.ents.filter(e => !e.dead);
     if (live.length <= 1) { const w = live[0]; if (w) w.w++; s.rest = 2.2; emit('roundwin', { id: w?.id || '', final: !!w && w.w >= WIN }); }
   },

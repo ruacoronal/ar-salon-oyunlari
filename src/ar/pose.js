@@ -69,8 +69,8 @@ function refine(R, t, c, f, cx, cy) {
 }
 
 /** @param prev önceki poz; düzlemsel hedeflerin iki çözümü arasında tutarlı olanı seçmek için. */
-export function solvePose(corners, w, h, prev) {
-  const f = FOCAL * Math.max(w, h), cx = w / 2, cy = h / 2;
+export function solvePose(corners, w, h, prev, focal = FOCAL) {
+  const f = focal * Math.max(w, h), cx = w / 2, cy = h / 2;
   const H = squareToQuad(corners);
   if (!H) return null;
   // H, (u,v)∈[0,1]² -> piksel; x=u-0,5 ve z=v-0,5.
