@@ -52,6 +52,29 @@
     Game.build(MODE);
     Game.onLocal = function (o) { Net.send(o); };
     Game.onEvent = onGameEvent;
+    if (MODE === 'ar') watchCamera();
+  }
+
+  // The #1 confusion on real phones is a black screen = the camera never showed.
+  // Instead of leaving it mysterious, tell the user what to do; once AR.js's
+  // <video> is actually playing, clear the note and let the game run.
+  function camnote(html, withReload) {
+    var n = $('camnote'); if (!n) return;
+    n.innerHTML = html + (withReload ? '<br><button id="camreload">Yenile</button>' : '');
+    n.classList.add('on'); var r = $('camreload'); if (r) r.onclick = function () { location.reload(); };
+  }
+  function hideCamnote() { var n = $('camnote'); if (n) n.classList.remove('on'); }
+  function watchCamera() {
+    camnote('📷 <b>Kamera başlatılıyor…</b>\nİzin sorulursa “İzin ver”e dokun.');
+    var t0 = Date.now();
+    var iv = setInterval(function () {
+      var v = document.getElementById('arjs-video');
+      if (v && v.readyState >= 2 && v.videoWidth > 0) { clearInterval(iv); hideCamnote(); }
+      else if (Date.now() - t0 > 8000) {
+        clearInterval(iv);
+        camnote('📷 <b>Kameraya erişilemedi.</b>\n• Kamera iznini ver (adres çubuğundaki 🔒 / kamera simgesi → İzin ver).\n• iPhone’da <b>Safari</b>, Android’da <b>Chrome</b> kullan.\n• Kamerayı kullanan başka uygulama varsa kapat.', true);
+      }
+    }, 400);
   }
 
   function onGameEvent(type, data) {
