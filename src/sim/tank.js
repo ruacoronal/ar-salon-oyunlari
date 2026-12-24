@@ -1,4 +1,4 @@
-import { A, base, bumpCircle, clamp, collide, countdown, dist, driveToward, keepInside, nearest, range, rnd, toward, wrap } from './core.js';
+import { A, base, botPace, bumpCircle, nudge, clamp, collide, countdown, dist, driveToward, keepInside, nearest, range, rnd, toward, wrap } from './core.js';
 
 export const R = 13.5;
 export const ROCKS = [[0, 0, 1.35], [6.4, 5, 1], [-6.4, -5, 1], [6, -6.2, 1], [-6, 6.2, 1]].map(([x, z, r]) => ({ x, z, r }));
@@ -18,7 +18,7 @@ export default {
   id: 'tank', name: 'Tank Arenası', icon: '💥', stick: true, twin: true, buttons: { A: 'ATEŞ' }, blurb: 'Sol çubukla sür, sağ çubukla nişan al. Sandıkları kır, varilleri patlat.', minPlayers: 2,
 
   create(players, o, seed) {
-    const s = base(players, seed, { left: 100, shots: [], pow: [], uid: 1, next: 5, crates: [...CRATES.map(([x, z]) => ({ x, z, hp: 2, k: 'c' })), ...BARRELS.map(([x, z]) => ({ x, z, hp: 1, k: 'v' }))].map((c, i) => ({ id: i, ...c, r: 0.55, t: 0 })) });
+    const s = base(players, seed, { diff: o.diff ?? 1, left: 100, shots: [], pow: [], uid: 1, next: 5, crates: [...CRATES.map(([x, z]) => ({ x, z, hp: 2, k: 'c' })), ...BARRELS.map(([x, z]) => ({ x, z, hp: 1, k: 'v' }))].map((c, i) => ({ id: i, ...c, r: 0.55, t: 0 })) });
     s.ents.forEach((e, i) => { const a = i / s.ents.length * 6.283; Object.assign(e, { x: Math.sin(a) * 11, z: Math.cos(a) * 11, h: wrap(a + Math.PI), a: wrap(a + Math.PI), hp: TANK_HP, k: 0, d: 0, cd: 0, dead: 0, pw: '', pt: 0, sh: 0, streak: 0 }); });
     return s;
   },
@@ -34,13 +34,16 @@ export default {
     for (const c of s.crates) if (c.hp <= 0 && (c.t -= dt) <= 0 && s.ents.every(e => dist(e, c) > 2)) c.hp = c.k === 'v' ? 1 : 2;
     const alive = s.ents.filter(e => !e.dead), solid = s.crates.filter(c => c.hp > 0);
     for (const e of s.ents) {
-      const inp = inputs[e.id] || { x: 0, y: 0, b: 0 };
+      let inp = inputs[e.id] || { x: 0, y: 0, b: 0 };
       if (e.dead > 0) { e.dead -= dt; if (e.dead <= 0) { place(s, e); emit('spawn', { id: e.id, x: e.x, z: e.z }); } continue; }
       e.cd = Math.max(0, e.cd - dt); e.sh = Math.max(0, e.sh - dt); if (e.pt > 0 && (e.pt -= dt) <= 0) e.pw = '';
+      if (inp.assist > 1) inp = nudge(e, inp, s.pow, 4, 0.5);
       driveToward(e, inp, CAR, dt);
       for (const r of ROCKS) bumpCircle(e, r, 0.48); for (const c of solid) bumpCircle(e, c, 0.45);
       keepInside(e, R - 0.6);
       // Kule: sağ çubuk varsa oraya, yoksa gövdeyle birlikte döner. Yakındaki rakibe hafifçe kilitlenir.
+      const auto = inp.assist && Math.hypot(inp.ax || 0, inp.ay || 0) < 0.2 ? this.target(s, e, alive, inp.assist > 1 ? 10 : 7) : null; e.tg = auto?.id || '';
+      if (auto) { const d = dist(e, auto), h = Math.atan2(auto.x + auto.vx * d / 16 - e.x, auto.z + auto.vz * d / 16 - e.z), k = inp.auto & 1 || inp.b & A ? 1 : 0.3; inp = { ...inp, ax: Math.sin(h) * k, ay: Math.cos(h) * k }; }
       const aim = Math.hypot(inp.ax || 0, inp.ay || 0), hot = aim > 0.45 || (inp.b & A); let want = aim > 0.2 ? Math.atan2(inp.ax, inp.ay) : e.h;
       if (hot) { let bd = 11, h = want; for (const o of alive) { if (o === e) continue; const d = dist(e, o), a = wrap(Math.atan2(o.x + o.vx * d / 15 - e.x, o.z + o.vz * d / 15 - e.z) - want); if (Math.abs(a) < (aim > 0.45 ? 0.24 : 0.5) && d < bd) { bd = d; h = want + a; } } want = h; }
       e.a = wrap(e.a + clamp(wrap(want - e.a), -11 * dt, 11 * dt));
@@ -59,6 +62,13 @@ export default {
       return false;
     });
     if (!s.left) { s.phase = 'end'; emit('end', {}); }
+  },
+
+  /** Görüş hattı kaya ile kesilmeyen en yakın rakip. */
+  target(s, e, alive, reach) {
+    let best = null, bd = reach;
+    for (const o of alive) { if (o === e || o.dead || o.inv > 0) continue; const d = dist(e, o) - (o.id === e.tg ? 1 : 0); if (d >= bd) continue; const dx = o.x - e.x, dz = o.z - e.z, L = dx * dx + dz * dz; if (ROCKS.some(r => { const t = clamp(((r.x - e.x) * dx + (r.z - e.z) * dz) / L, 0, 1); return Math.hypot(e.x + dx * t - r.x, e.z + dz * t - r.z) < r.r; })) continue; bd = d; best = o; }
+    return best;
   },
 
   loot: s => { const k = rnd(s); return k < 0.26 ? 'can' : k < 0.47 ? 'uclu' : k < 0.68 ? 'seri' : k < 0.86 ? 'roket' : 'kalkan'; },
@@ -98,7 +108,8 @@ export default {
     if (s.phase !== 'play') return i;
     // Nişan hatası yavaşça gezinir; kısa seriler hâlinde ateş eder.
     m.f = ((m.f ?? e.i * 25) + 1) % 120; m.er = (m.er || 0) * 0.98 + (rnd(s) - 0.5) * 0.05;
-    const lead = foe.d / 16, h = Math.atan2(foe.o.x + foe.o.vx * lead - e.x, foe.o.z + foe.o.vz * lead - e.z) + m.er * 2.2, on = foe.d < 10 && m.f < 62;
+    const lead = foe.d / 16, h = Math.atan2(foe.o.x + foe.o.vx * lead - e.x, foe.o.z + foe.o.vz * lead - e.z) + m.er * [3.4, 2.2, 1.4][s.diff], on = foe.d < [8, 9, 10][s.diff] && m.f < [34, 54, 70][s.diff];
+    const pace = botPace(s); i.x *= pace; i.y *= pace;
     return { ...i, ax: Math.sin(h) * (on ? 1 : 0.3), ay: Math.cos(h) * (on ? 1 : 0.3), b: 0 };
   },
 

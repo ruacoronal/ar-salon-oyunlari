@@ -9,6 +9,8 @@ Tarayıcıda çalışan, 1-5 kişilik artırılmış gerçeklik oyunları. Kurul
 2. Biri **Oda kur**'a basar, diğerleri kodla ya da davet bağlantısıyla katılır.
 3. Telefonu kâğıda doğrult. Zemin ızgarası çıkınca telefonu sağa sola çevirip odayı tarat, sonra başlat.
 
+**Kontrol:** Yarış ve Tank tek parmakla oynanır; araç yolu izler, tank kendi ateş eder. Nişancıda düşmana dönmek yeter. Daha zorunu isteyen Ayarlar > Kontrol yardımı'nı azaltır.
+
 Kamera ya da kâğıt yoksa "Kamerasız" oynanabilir. Klavye (nişancı): WASD, fare, R, Boşluk, Ctrl, 1-3, G, F, E, B, Tab.
 Kamera `https` (ya da `localhost`) ister. Android'de Chrome, iPhone'da Safari 16.4+ önerilir.
 

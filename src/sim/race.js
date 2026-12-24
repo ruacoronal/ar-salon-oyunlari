@@ -42,7 +42,9 @@ export function track(name) {
 }
 
 export const ITEMS = ['turbo', 'muz', 'roket', 'kalkan', 'simsek', 'yildiz'];
-const CAR = { max: 7.4, acc: 9, turn: 2.75, grip: 9 };
+const CAR = { max: 7.4, acc: 9, turn: 2.75, grip: 9 }, AID = { turn: 3.7, grip: 15 };      // AID: tam yardımda daha çevik araç
+/** Yol ortasından yana uzaklık, sağ artı. */
+const lateral = (q, e) => (e.x - q.x) * -Math.cos(q.h) + (e.z - q.z) * Math.sin(q.h);
 const nearIdx = (T, e, from, span) => {
   let b = from, bd = Infinity;
   for (let k = -span; k <= span; k++) { const i = (from + k + N * 2) % N, p = T.pts[i], d = (p.x - e.x) ** 2 + (p.z - e.z) ** 2; if (d < bd) { bd = d; b = i; } }
@@ -62,10 +64,10 @@ export default {
 
   create(players, o, seed) {
     const T = track(o.track || 'sahil');
-    const s = base(players, seed, { track: T.name, laps: o.laps || 3, order: [], over: 0, box: T.boxes.map(() => 0), coin: T.coins.map(() => 0), haz: [], uid: 1 });
+    const s = base(players, seed, { track: T.name, laps: o.laps || 3, order: [], over: 0, box: T.boxes.map(() => 0), coin: T.coins.map(() => 0), haz: [], uid: 1, diff: o.diff ?? 1 });
     s.ents.forEach((e, i) => {
       const p = T.at(-(0.016 + 0.012 * i), i % 2 ? 0.95 : -0.95);
-      Object.assign(e, { x: p.x, z: p.z, h: p.h, idx: 0, prog: 0, coin: 0, item: '', dr: 0, ch: 0, boost: 0, sh: 0, off: 0, fin: 0, best: 0, lapAt: 0, wrong: 0, lap: 1, y: 0, vy: 0, star: 0, slow: 0, sl: 0, sb: 0, tr: 0 });
+      Object.assign(e, { x: p.x, z: p.z, h: p.h, idx: 0, prog: 0, coin: 0, item: '', dr: 0, ch: 0, boost: 0, sh: 0, off: 0, fin: 0, best: 0, lapAt: 0, wrong: 0, lap: 1, y: 0, vy: 0, star: 0, slow: 0, sl: 0, sb: 0, tr: 0, ln: i % 2 ? 0.95 : -0.95 });
       e.idx = nearIdx(T, e, N - 14, 26)[0]; e.prog = e.idx / N - 1;
     });
     return s;
@@ -81,7 +83,7 @@ export default {
       const inp = inputs[e.id] || { x: 0, y: 0, b: 0 };
       if (!playing) {
         // Fırlama: sayı 1'deyken basan turboyla, erken basan patinajla kalkar.
-        if ((inp.b & B) && !(e.pb & B) && !e.sb) e.sb = s.cd < 1 ? 1 : -1;
+        if (inp.assist > 1 ? pressed(e, inp, A) || pressed(e, inp, B) : pressed(e, inp, B)) if (!e.sb) e.sb = s.cd < 1 ? 1 : inp.assist > 1 ? 0 : -1;
         e.pb = inp.b; continue;
       }
       if (e.sb) { if (e.sb > 0) { e.boost = 1.1; emit('boost', { id: e.id, x: e.x, z: e.z, start: 1 }); } else e.spin = 0.8; e.sb = 0; }
@@ -91,23 +93,28 @@ export default {
 
       // Drift: basılı tutup dönerken şarj olur, bırakınca turbo verir.
       let sx = inp.x, gas = inp.y < -0.5 ? -1 : 1;
-      if (inp.dir) {
+      let hold = !!(inp.b & B) && !e.fin;
+      if (inp.assist > 1) [sx, gas, hold] = this.pilot(T, e, inp, speed, dt);
+      else if (inp.dir) {
         // Yön modu: çubuk pistte gidilecek yönü gösterir (dışarıdan bakarken en kolayı).
         const m = Math.hypot(inp.x, inp.y), d = m > 0.2 ? wrap(Math.atan2(inp.x, inp.y) - e.h) : 0;
         sx = clamp(-d * 2.2, -1, 1); gas = m > 0.2 ? Math.abs(d) > 2.2 ? 0.25 : 1 : 0;
       }
-      const hold = !!(inp.b & B) && !e.fin;
+      if (inp.assist === 1) {
+        // Az yardım: direksiyon oyuncuda; yalnızca yoldan taşarken yola geri kırar.
+        const o = lateral(T.pts[e.idx], e); if (Math.abs(o) > HALF * 0.55) { const p = T.pts[(e.idx + 9) % N], d = -wrap(Math.atan2(p.x - e.x, p.z - e.z) - e.h), k = clamp((Math.abs(o) / HALF - 0.55) * 1.8, 0, 0.8); sx = clamp(sx * (1 - k) + clamp(d * 2.4, -1, 1) * k, -1, 1); }
+      }
       if (hold && !e.dr && !air && Math.abs(sx) > 0.25 && speed > 3.6 && !e.spin) { e.dr = Math.sign(sx); e.ch = 0; emit('drift', { id: e.id }); }
       if (e.dr) {
         e.ch = Math.min(1, e.ch + dt * (0.42 + 0.3 * Math.max(0, sx * e.dr)));
         if (!hold || speed < 2.2 || e.spin || air) { if (e.ch > 0.4 && !e.spin) { e.boost = 0.3 + e.ch * 0.6; emit('boost', { id: e.id, x: e.x, z: e.z }); } e.dr = 0; e.ch = 0; }
       }
       const off = e.off > HALF && !e.boost && !air && !e.star;
-      const max = CAR.max * (1 + e.coin * 0.012) * (off ? 0.5 : 1) * (e.boost ? 1.38 : 1) * (e.fin ? 0.5 : 1) * (e.star ? 1.2 : 1) * (e.slow ? 0.55 : 1);
-      const steer = air ? sx * 0.35 : e.dr ? clamp(e.dr * 0.62 + sx * 0.55, -1.15, 1.15) : sx;
-      drive(e, steer, air ? 1 : gas, { max, acc: e.boost ? 22 : off ? 12 : CAR.acc, turn: CAR.turn, grip: e.dr ? 3.2 : CAR.grip }, dt);
+      const max = CAR.max * (1 + e.coin * 0.012) * (off ? 0.5 : 1) * (e.boost ? 1.38 : 1) * (e.fin ? 0.5 : 1) * (e.star ? 1.2 : 1) * (e.slow ? 0.55 : 1) * (inp.pace || 1);
+      const aid = inp.assist > 1, steer = air ? sx * 0.35 : e.dr ? aid ? sx : clamp(e.dr * 0.62 + sx * 0.55, -1.15, 1.15) : sx;
+      drive(e, steer, air ? 1 : gas, { max, acc: e.boost ? 22 : off ? 12 : CAR.acc, turn: aid ? AID.turn : CAR.turn, grip: aid ? e.dr ? 8 : AID.grip : e.dr ? 3.2 : CAR.grip }, dt);
       if (air) {
-        if ((inp.b & (A | B)) && !(e.pb & (A | B)) && !e.tr) { e.tr = 1; emit('trick', { id: e.id }); }
+        if ((inp.assist > 1 || ((inp.b & (A | B)) && !(e.pb & (A | B)))) && !e.tr) { e.tr = 1; emit('trick', { id: e.id }); }
         e.vy -= 17 * dt; e.y += e.vy * dt;
         if (e.y <= 0) { e.y = 0; e.vy = 0; emit('land', { id: e.id, x: e.x, z: e.z }); if (e.tr) { e.boost = Math.max(e.boost, 0.9); e.tr = 0; emit('boost', { id: e.id, x: e.x, z: e.z }); } }
       } else for (const r of T.ramps) if (dist(e, r) < HALF * 0.95 && speed > 4 && Math.abs(wrap(e.h - r.h)) < 0.9 && Math.abs((e.x - r.x) * Math.sin(r.h) + (e.z - r.z) * Math.cos(r.h)) < 0.45) { e.vy = 5.2 + speed * 0.22; e.dr = 0; emit('jump', { id: e.id, x: e.x, z: e.z }); }
@@ -125,7 +132,7 @@ export default {
         e.x = p.x + nx * lim; e.z = p.z + nz * lim;
         if (out > 0) { e.vx -= nx * out * 1.2; e.vz -= nz * out * 1.2; if (out > 1.5) emit('wall', { id: e.id, x: e.x, z: e.z }); }
       }
-      if (d > HALF + 2.1) { Object.assign(e, { x: p.x, z: p.z, h: p.h, vx: 0, vz: 0, spin: 0, dr: 0, inv: 1.5, wrong: 0 }); emit('reset', { id: e.id }); }
+      if (d > HALF + 2.1) { Object.assign(e, { x: p.x, z: p.z, h: p.h, vx: 0, vz: 0, spin: 0, dr: 0, inv: 1.5, wrong: 0, ln: 0 }); emit('reset', { id: e.id }); }
 
       if (!e.fin) {
         const lap = Math.floor(e.prog) + 1;
@@ -175,6 +182,23 @@ export default {
     }
   },
 
+  /**
+   * Tam yardım: araç yolu kendi izler, oyuncu yalnızca şerit seçer. Parmak sağa: sağa kay; bırak: şeridinde kal.
+   * @returns {[number, number, boolean]} direksiyon, gaz, drift
+   */
+  pilot(T, e, inp, v, dt) {
+    const q = T.pts[e.idx], o = lateral(q, e);
+    const side = inp.dir ? clamp((inp.x * -Math.cos(q.h) + inp.y * Math.sin(q.h)) * 1.25, -1, 1) : inp.x;
+    if (Math.abs(side) > 0.12) e.ln = clamp(e.ln + side * 6.5 * dt, o - 1.5, o + 1.5);
+    e.ln = clamp(e.ln, 0.75 - HALF, HALF - 0.75);
+    // Yolun az ilerideki yönünü tut, şeritten sapmayı yumuşakça kapat.
+    const p = T.pts[(e.idx + 3 + Math.round(v * 0.55)) % N], way = v > 1.5 ? Math.atan2(e.vx, e.vz) : e.h, d = clamp(-wrap(p.h - way) + Math.atan((e.ln - o) * 2.4 / Math.max(3, v)), -1.3, 1.3);      // kayarken burun değil, gidilen yön önemli
+    // Önündeki viraja sığacak hızı bil: araç dönebildiğinden hızlı girmesin.
+    let bend = 0; for (let k = 4; k < 30; k += 4) bend = Math.max(bend, Math.abs(wrap(T.pts[(e.idx + k + 5) % N].h - T.pts[(e.idx + k - 4) % N].h)) / (9 * T.len / N));
+    const safe = AID.turn * 0.86 / Math.max(0.05, bend), far = T.pts[(e.idx + 26) % N], sharp = v > 4.5 && Math.abs(d) > 0.3 && Math.abs(wrap(far.h - e.h)) > 0.9;
+    return [clamp(d * 3, -1, 1), clamp(safe / CAR.max, 0.42, 1), !e.fin && (e.dr ? Math.abs(d) > 0.14 || e.ch < 0.42 : sharp)];
+  },
+
   use(s, e, emit) {
     const it = e.item; e.item = '';
     const fx = Math.sin(e.h), fz = Math.cos(e.h), h = { id: s.uid++, by: e.id, idx: e.idx, h: e.h };
@@ -190,23 +214,15 @@ export default {
   rank(s) { return [...s.ents].sort((a, b) => (a.fin && b.fin ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : b.prog - a.prog)); },
 
   bot(s, e, m) {
-    const T = track(s.track), v = Math.hypot(e.vx, e.vz);
+    if (s.phase === 'count') return { x: 0, y: 1, b: s.diff === 2 && s.cd < 0.8 && e.i % 2 ? A : 0, assist: 2 };
+    // Botlar da yolu oyuncunun yardımıyla izler; kendi şeridini seçer, muzdan kaçar, eşya kullanır.
     m.side ??= (e.i - 2) * 0.45; m.wait ??= 1 + e.i * 0.7;
-    const look = 8 + Math.round(v * 1.55), p = T.pts[(e.idx + look) % N];
-    let side = m.side;
-    for (const h of s.haz) if (h.k === 'muz' && dist(e, h) < 4) { const q = T.pts[h.idx], o = (h.x - q.x) * -Math.cos(q.h) + (h.z - q.z) * Math.sin(q.h); side = o > 0 ? o - 1.3 : o + 1.3; }
-    const tx = p.x - Math.cos(p.h) * side, tz = p.z + Math.sin(p.h) * side;
-    const d = -wrap(Math.atan2(tx - e.x, tz - e.z) - e.h);
-    // Botlar arada gaz keser: insan oyuncuyla başa baş kalsınlar.
-    const lead = s.ents.filter(o => !o.id.startsWith('bot')).reduce((q, o) => Math.max(q, o.prog), -9);
-    m.k = ((m.k || 0) + 1) % 10;
-    const ease = lead > -9 && e.prog > lead + 0.05 && m.k < 4;
-    let b = 0; if (s.phase === 'count') return { x: 0, y: 1, b: 0 };
-    if (e.y > 0.5 && e.i % 2 && m.k === 0) b |= B;
-    if (e.item) { m.wait -= 1 / 60; if (m.wait < 0) { b |= A; m.wait = 1.5 + (e.i * 0.8); } }
-    const far = T.pts[(e.idx + 26) % N], sharp = Math.abs(d) > 0.28 && v > 4.5 && Math.abs(wrap(far.h - e.h)) > 0.75;
-    if (e.dr ? Math.abs(d) > 0.18 || e.ch < 0.42 : sharp) b |= B;
-    return { x: clamp(d * 2.4, -1, 1), y: ease || (Math.abs(d) > 0.9 && v > 4) ? -1 : 1, b };
+    let side = m.side + Math.sin(s.t * 0.5 + e.i * 2) * 0.5;
+    for (const h of s.haz) if (h.k === 'muz' && dist(e, h) < 4) { const o = lateral(track(s.track).pts[h.idx], h); side = o > 0 ? o - 1.3 : o + 1.3; }
+    // Yakın yarış: insanın önüne açılan bot yavaşlar, geride kalan toparlar.
+    const lead = s.ents.filter(o => !o.id.startsWith('bot')).reduce((q, o) => Math.max(q, o.prog), -9), gap = lead > -9 ? e.prog - lead : 0;
+    let b = 0; if (e.item) { m.wait -= 1 / 60; if (m.wait < 0) { b |= A; m.wait = (1.5 + e.i * 0.8) * (2 - s.diff * 0.5); } }
+    return { x: clamp((side - e.ln) * 0.6, -1, 1), y: 1, b, assist: 2, pace: [0.86, 0.93, 0.985][s.diff] - e.i * 0.008 + clamp(-gap * 0.6, -0.09, 0.05) };
   },
 
   standings(s) {

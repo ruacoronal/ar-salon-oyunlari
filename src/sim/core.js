@@ -55,6 +55,16 @@ export function driveToward(e, inp, c, dt) {
   drive(e, clamp(-d * 3, -1, 1), m * (Math.abs(d) > 2 ? 0.35 : 1), c, dt);
 }
 
+/** Kontrol yardımı: çubuk bir hedefe kabaca bakıyorsa yönü tam ona çevirir. cone radyan. */
+export function nudge(e, inp, list, reach, cone) {
+  const m = Math.hypot(inp.x, inp.y); if (m < 0.2) return inp;
+  const h = Math.atan2(inp.x, inp.y); let best = null, bv = Infinity;
+  for (const o of list) { const d = dist(e, o); if (d > reach || d < 0.05) continue; const a = Math.abs(wrap(Math.atan2(o.x - e.x, o.z - e.z) - h)); if (a > cone) continue; const v = d + a * 4; if (v < bv) { bv = v; best = o; } }
+  return best ? { ...inp, ...toward(e, best.x, best.z, m), b: inp.b } : inp;
+}
+/** Kolay botlar yavaş, zor botlar tam güçte oynar. */
+export const botPace = s => [0.72, 0.87, 1][s.diff ?? 1];
+
 /** Araçları birbirinden ayırır ve momentum aktarır. */
 export function collide(list, r, bounce, onHit, mass = () => 1) {
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {

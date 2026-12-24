@@ -53,7 +53,7 @@ export class CsHud {
     const use = s.mode === 'bomba' && !e.dead && s.sub !== 'buy' && ((e.c4 && siteAt(s, e)) ? 'BOMBAYI KUR' : planted && e.team === 0 && Math.hypot(e.x - B.x, e.z - B.z) < 13 ? 'İMHA ET' : ''); $('paduse').hidden = !use; if (use && $('paduse').textContent !== use) $('paduse').textContent = use;
     const act = e.act > 0; $('progress').hidden = !act; if (act) { $('progress').firstElementChild.style.width = `${Math.min(100, e.act * 100)}%`; }
     // Nişangâh açıklığı gerçek saçılmadır
-    const sp = Math.hypot(e.vx, e.vz) / 40, spread = g.melee ? 0 : (g.spr * (1 + sp * (g.mv || 1)) + e.heat * 0.55 + (e.vy ? 0.05 : 0)) * px, X = $('cscross'); X.hidden = !!e.dead || (!!g.zoom) || act; X.style.setProperty('--g', `${Math.min(70, 5 + spread).toFixed(1)}px`); $('scope').hidden = !(e.sc && g.zoom && !e.dead);
+    const sp = Math.hypot(e.vx, e.vz) / 40, spread = g.melee ? 0 : (g.spr * (1 + sp * (g.mv || 1)) + e.heat * 0.55 + (e.vy ? 0.05 : 0)) * px, X = $('cscross'); X.hidden = !!e.dead || (!!g.zoom) || act; X.classList.toggle('lock', !!e.tg); X.style.setProperty('--g', `${Math.min(70, 5 + spread).toFixed(1)}px`); $('scope').hidden = !(e.sc && g.zoom && !e.dead);
     put($('feed'), (this.feed = this.feed.filter(f => now - f.t < 5500)).map(f => f.h).join(''));
     const k = e.dead ? s.ents.find(o => o.id === this.killer) : null; put($('spec'), e.dead ? `${k ? `${esc(this.names[k.id])} seni vurdu` : 'Öldün'}<small>${dm ? `${Math.max(1, Math.ceil(3.5 - e.dead))} sn sonra dönüyorsun` : 'Sıradaki raunt başlayınca dönersin'}</small>` : '');
     if (this.scoreOpen) this.drawScores(); this.radar(s, e);
@@ -75,6 +75,9 @@ export class CsHud {
     c.clearRect(0, 0, W, W); c.save(); c.beginPath(); c.arc(110, 110, 106, 0, 7); c.fillStyle = 'rgba(16,34,18,.55)'; c.fill(); c.clip(); c.translate(110, 110); c.rotate(e.h); c.translate(-e.x * k, -e.z * k); c.drawImage(this.mapBg, -M.sx * k, -M.sz * k);
     const dot = (x, z, col, r) => { c.fillStyle = col; c.beginPath(); c.arc(x * k, z * k, r, 0, 7); c.fill(); c.strokeStyle = '#000a'; c.lineWidth = 2; c.stroke(); }, mates = s.ents.filter(o => !o.dead && (o === e || !foes(s, e, o)));
     const now = s.t; for (const o of s.ents) { if (o.dead || o === e) continue; if (!foes(s, e, o)) { dot(o.x, o.z, o.c4 ? '#ffb02a' : '#58e06a', 7); continue; } if (mates.some(m => { const a = Math.atan2(-(o.x - m.x), -(o.z - m.z)) - m.h; return Math.cos(a) > 0.5 && sees(M, m, o); })) (this.spot ||= {})[o.id] = { t: now, x: o.x, z: o.z }; const p = this.spot?.[o.id]; if (p && now - p.t < 1.2 && now >= p.t) dot(p.x, p.z, '#ff3b2a', 7); }
+    // Son görülen en yakın düşman kadraj dışındaysa nişangâhın çevresindeki ok ona döner.
+    let near = null, nd = 1e9; for (const o of s.ents) { const p = this.spot?.[o.id]; if (o.dead || !foes(s, e, o) || !p || now - p.t > 2.5 || now < p.t) continue; const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < nd) { nd = d; near = p; } }
+    const el = $('foedir'), a = near && Math.atan2(-(near.x - e.x), -(near.z - e.z)) - e.h, off = near && Math.cos(a) < 0.93 && !e.dead; el.hidden = !off || !set.help; if (off) el.style.transform = `rotate(${-a}rad)`;
     const B = s.bomb; if (B && (B.st === 'kurulu' || (B.st === 'yerde' && e.team === 1))) dot(B.x, B.z, Math.floor(now * 4) % 2 ? '#ff3b2a' : '#ffd84a', 9);
     c.restore(); c.fillStyle = '#eaffea'; c.beginPath(); c.moveTo(110, 98); c.lineTo(119, 120); c.lineTo(110, 114); c.lineTo(101, 120); c.fill(); c.strokeStyle = 'rgba(120,220,130,.75)'; c.lineWidth = 3; c.beginPath(); c.arc(110, 110, 105, 0, 7); c.stroke();
   }

@@ -8,7 +8,7 @@ const SNAP = 3;                      // kaç adımda bir yayın (60/3 = 20 Hz)
 const INSTANT = new Set(['shot', 'fire', 'dash', 'drift', 'boost', 'reload', 'loaded', 'use', 'draw', 'toss', 'slash', 'step', 'jump', 'dry', 'horn']);
 const num = v => Number.isFinite(v) ? v : 0, lim = (v, m) => Math.max(-m, Math.min(m, num(v)));
 // Yoğun alanlar dizi, seyrek alanlar kısa anahtarlı nesne olarak gider.
-const EXTRA = { h: 'h', p: 'p', c: 'c', dx: 'u', dz: 'v', eye: 'e', abs: 'a', assist: 's', ax: 'k', ay: 'l', dir: 'd' };
+const EXTRA = { h: 'h', p: 'p', c: 'c', dx: 'u', dz: 'v', eye: 'e', abs: 'a', assist: 's', ax: 'k', ay: 'l', dir: 'd', auto: 'o', pace: 'w' };
 const enc = i => { const o = {}; let n = 0; for (const k in EXTRA) if (i[k]) { o[EXTRA[k]] = i[k]; n++; } return n ? [i.x, i.y, i.b, o] : [i.x, i.y, i.b]; };
 const dec = a => {
   const o = { x: lim(a[0], 1), y: lim(a[1], 1), b: num(a[2]) & 255 }, e = a[3];
@@ -17,7 +17,7 @@ const dec = a => {
   if (typeof e.c === 'string') o.c = e.c.slice(0, 12);
   if (e.u || e.v) { o.dx = lim(e.u, 2); o.dz = lim(e.v, 2); }
   if (e.e) o.eye = lim(e.e, 40); if (Array.isArray(e.a)) o.abs = [lim(e.a[0], 500), lim(e.a[1], 500)];
-  if (e.s) o.assist = 1; if (e.k || e.l) { o.ax = lim(e.k, 1); o.ay = lim(e.l, 1); } if (e.d) o.dir = 1;
+  if (e.s) o.assist = Math.min(2, Math.max(0, num(e.s) | 0)); if (e.o) o.auto = num(e.o) & 3; if (e.w) o.pace = Math.min(1, num(e.w)); if (e.k || e.l) { o.ax = lim(e.k, 1); o.ay = lim(e.l, 1); } if (e.d) o.dir = 1;
   return o;
 };
 

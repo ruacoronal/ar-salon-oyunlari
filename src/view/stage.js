@@ -30,8 +30,8 @@ export class Stage {
   }
 
   /** Gölge haritasının kapladığı yarı genişlik. */
-  shadow(r) {
-    const s = this.sun, k = r / 14; s.position.set(-9 * k, 20 * k, 8 * k); s.target.position.set(0, 0, 0);
+  shadow(r, x = 0, z = 0) {
+    const s = this.sun, k = r / 14; s.position.set(x - 9 * k, 20 * k, z + 8 * k); s.target.position.set(x, 0, z);
     Object.assign(s.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.5 * k, far: 55 * k }); s.shadow.camera.updateProjectionMatrix(); s.shadow.bias = -0.0005; s.shadow.normalBias = 0.03 * k;
   }
 

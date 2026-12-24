@@ -1,4 +1,4 @@
-import { A, base, bumpCircle, collide, dist, range, countdown, driveToward, nearest, pressed, rnd, toward } from './core.js';
+import { A, base, botPace, bumpCircle, wrap, collide, dist, clamp, range, countdown, driveToward, nearest, pressed, rnd, toward } from './core.js';
 
 export const R0 = 10;
 export const POST = { x: 0, z: 0, r: 0.75 };
@@ -13,7 +13,7 @@ function start(s) {
 export default {
   id: 'sumo', name: 'Sumo', icon: '🤼', stick: true, buttons: { A: 'ATIL' }, blurb: 'Rakipleri küçülen ringden it. Dev ve Yay güçlerini kap. 3 raunt alan kazanır.', minPlayers: 2,
 
-  create(players, o, seed) { const s = base(players, seed, { round: 1, uid: 1, pow: [] }); s.ents.forEach(e => { e.w = 0; e.ko = 0; }); start(s); return s; },
+  create(players, o, seed) { const s = base(players, seed, { round: 1, uid: 1, pow: [], diff: o.diff ?? 1 }); s.ents.forEach(e => { e.w = 0; e.ko = 0; }); start(s); return s; },
 
   step(s, inputs, dt, emit) {
     if (!countdown(s, dt, emit)) return;
@@ -33,10 +33,12 @@ export default {
     const live = s.ents.filter(e => !e.out);
     for (const e of s.ents) {
       if (e.out) { e.y -= dt * 7; e.x += e.vx * dt; e.z += e.vz * dt; continue; }
-      const inp = inputs[e.id] || { x: 0, y: 0, b: 0 };
+      let inp = inputs[e.id] || { x: 0, y: 0, b: 0 }, grip = CAR.grip;
+      if (inp.assist) [inp, grip] = this.guard(s, e, inp, live, dt);
       e.cd = Math.max(0, e.cd - dt); e.dash = Math.max(0, e.dash - dt); e.big = Math.max(0, e.big - dt); e.yay = Math.max(0, e.yay - dt);
+      if (inp.assist > 1 && pressed(e, inp, A) && !e.cd) { const f = nearest(e, live.filter(o => o !== e)), a = f.o && f.d < 4.5 ? Math.atan2(f.o.x - e.x, f.o.z - e.z) : Math.hypot(e.x, e.z) > s.R - 4 ? Math.atan2(-e.x, -e.z) : e.h; if (f.d < 4.5 && Math.abs(wrap(a - e.h)) < 1.4 || Math.hypot(e.x, e.z) > s.R - 4) e.h = a; }
       if (pressed(e, inp, A) && !e.cd) { const k = e.yay ? 14 : 9; e.cd = e.yay ? 0.9 : 1.6; e.dash = 0.3; e.vx += Math.sin(e.h) * k; e.vz += Math.cos(e.h) * k; emit('dash', { id: e.id, x: e.x, z: e.z }); }
-      driveToward(e, inp, e.dash ? { ...CAR, max: e.yay ? 18 : 13 } : CAR, dt);
+      driveToward(e, inp, e.dash ? { ...CAR, max: e.yay ? 18 : 13 } : { ...CAR, grip }, dt);
       const bv = bumpCircle(e, POST, 0.5); if (bv > 0.5) { const d = Math.hypot(e.x, e.z) || 1; e.vx += e.x / d * 5; e.vz += e.z / d * 5; emit('bumper', { id: e.id, x: e.x, z: e.z }); }
       e.pb = inp.b;
       if (Math.hypot(e.x, e.z) > s.R + 0.15) {
@@ -57,16 +59,26 @@ export default {
     }
   },
 
+  /** Kenar koruması: dışarı giden itişi kes, kendi hızını frenle. Rakibin çarpması yine düşürebilir. */
+  guard(s, e, inp, live, dt) {
+    const r = Math.hypot(e.x, e.z) || 1, nx = e.x / r, nz = e.z / r, vr = e.vx * nx + e.vz * nz, near = clamp((r - (s.R - 2.6)) / 1.8, 0, 1), k = inp.assist > 1 ? 1 : 0.5;
+    let { x, y } = inp; const m = Math.hypot(x, y), out = x * nx + y * nz;
+    if (out > 0) { x -= nx * out * near * k * 0.85; y -= nz * out * near * k * 0.85; }
+    if (vr > 0 && near > 0) { const q = vr * Math.min(1, dt * 4.5 * near * k); e.vx -= nx * q; e.vz -= nz * q; }
+    if (near > 0.75 && k === 1 && m < 0.2) { x -= nx * 0.8; y -= nz * 0.8; }
+    return [{ ...inp, x, y }, m < 0.2 ? 7 : CAR.grip + 2.4 * k];
+  },
+
   bot(s, e, m) {
     const d = Math.hypot(e.x, e.z);
     if (d > s.R - 1.7) return { ...toward(e, 0, 0), b: 0 };
     const pw = nearest(e, s.pow); if (pw.o && pw.d < 4) return toward(e, pw.o.x, pw.o.z);
     const f = nearest(e, s.ents.filter(o => o !== e && !o.out));
     if (!f.o) return { x: 0, y: 0, b: 0 };
-    const i = toward(e, f.o.x + f.o.vx * 0.2, f.o.z + f.o.vz * 0.2, 0.9);
+    const i = toward(e, f.o.x + f.o.vx * 0.2, f.o.z + f.o.vz * 0.2, 0.95 * botPace(s));
     const outward = Math.hypot(f.o.x, f.o.z) > d - 0.4, facing = Math.sin(e.h) * i.x + Math.cos(e.h) * i.y > 0.8;
     if (!outward && f.d > 1.5) { const c = toward(e, 0, 0); i.x = i.x * 0.6 + c.x * 0.6; i.y = i.y * 0.6 + c.y * 0.6; }
-    if (f.d < 2.3 && outward && facing && !e.cd && rnd(s) < 0.06) i.b = A;
+    if (f.d < 2.3 && outward && facing && !e.cd && rnd(s) < [0.02, 0.05, 0.09][s.diff]) i.b = A;
     return i;
   },
 

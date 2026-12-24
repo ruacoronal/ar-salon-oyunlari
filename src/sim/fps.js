@@ -31,6 +31,31 @@ export function hitBody(o, d, e, grow = 0) {
   return best;
 }
 
+/**
+ * Nişan yardımı: nişangâha yatayda yakın ve görünen düşmanı seçer. Tam yardımda dikey nişan oyundan çıkar.
+ * @returns {{o:object,h:number,p:number,a:number}|null}
+ */
+export function lockOn(s, M, e, lvl) {
+  let best = null, bv = Infinity; const wide = lvl > 1 ? 0.17 : 0.05;
+  for (const o of s.ents) {
+    if (o.dead || !foes(s, e, o)) continue;
+    const dx = o.x - e.x, dz = o.z - e.z, d = Math.hypot(dx, dz) || 1, h = Math.atan2(-dx, -dz), a = Math.abs(wrap(h - e.h)), y = o.y - 3.6, p = Math.atan2(y - e.y, d);
+    if (d > 420 || a > wide + (lvl > 1 ? 4.5 : 2.5) / d || Math.abs(p - e.p) > (lvl > 1 ? 1.1 : 0.14)) continue;
+    const v = a + d / 1500 - (o.id === e.tg ? 0.05 : 0); if (v >= bv) continue;
+    if (sees(M, e, { x: o.x, y, z: o.z })) { bv = v; best = { o, h, p, a, d }; } else if (sees(M, e, o)) { bv = v; best = { o, h, p: Math.atan2(o.y - e.y, d), a, d }; }
+  }
+  return best;
+}
+
+/** Otomatik alışveriş: paranın yettiği en iyi tüfek, sonra zırh ve bomba. */
+function autoBuy(s, e, emit) {
+  const rich = s.mode === 'dm' ? 1e5 : e.$, L = [];
+  if (!e.w[0]) L.push(rich >= 3750 ? e.team === CT ? 'm4' : 'ak' : rich >= 3350 && e.team === TR ? 'ak' : rich >= 2150 ? 'mp5' : '');
+  for (const id of L) if (id) buy(s, e, id, emit);
+  const cash = s.mode === 'dm' ? 1e5 : e.$; if (e.ar < 70) buy(s, e, cash >= 1000 ? 'kask' : 'kevlar', cash >= 650 ? emit : () => {});
+  if (!e.he && (s.mode === 'dm' || e.$ >= 1200)) buy(s, e, 'he', emit);
+}
+
 function outfit(e, keep) {
   if (!keep) Object.assign(e, { w: ['', 'p9', 'bicak'], cur: 1, mag: [0, 15, 0], res: [0, 45, 0], ar: 0, hm: 0, he: 0, fl: 0, kit: 0 });
   else for (let i = 0; i < 2; i++) if (e.w[i]) { e.mag[i] = GUNS[e.w[i]].mag; e.res[i] = GUNS[e.w[i]].res; }
@@ -110,6 +135,7 @@ export default {
     for (const e of s.ents) {
       const inp = inputs[e.id] || { x: 0, y: 0, b: 0 };
       if (e.dead) { e.dead += dt; if (s.mode === 'dm' && e.dead > 3.5) { outfit(e, true); spawn(s, e, 0); e.inv = 2; emit('spawn', { id: e.id, x: e.x, y: 8, z: e.z }); } e.pb = inp.b; continue; }
+      if (inp.auto & 2 && e.ab !== s.round * 100 + e.d && canBuy(s, e)) { e.ab = s.round * 100 + e.d; autoBuy(s, e, emit); }
       if (inp.c) this.command(s, e, inp.c, emit);
       this.move(s, M, e, inp, dt, emit); this.arms(s, M, e, inp, dt, emit);
       if (s.mode === 'bomba') this.c4(s, M, e, inp, dt, emit);
@@ -157,29 +183,33 @@ export default {
   },
 
   arms(s, M, e, inp, dt, emit) {
-    const g = gun(e), c = e.cur, hot = !!(inp.b & FIRE), edge = hot && !(e.pb & FIRE);
+    const T = inp.assist && s.sub !== 'buy' && !e.blind ? lockOn(s, M, e, inp.assist) : null; e.lk = T ? (T.o.id === e.tg ? (e.lk || 0) + dt : 0) : 0; e.tg = T ? T.o.id : '';
+    const g = gun(e), c = e.cur, self = !!(inp.auto & 1) && !!T && e.lk > 0.1 && (!g.melee || T.d < g.melee), hot = !!(inp.b & FIRE) || self, edge = hot && !(e.pb & FIRE);
     e.cd = Math.max(0, e.cd - dt); e.draw = Math.max(0, e.draw - dt); e.heat = Math.max(0, e.heat - dt * (g.rec || 0.1) * (hot ? 0.35 : 1.6));
     if ((inp.b & SCOPE) && !(e.pb & SCOPE) && g.zoom && !e.rl) e.sc = e.sc ? 0 : 1;
     if (e.rl > 0) { e.rl -= dt; if (e.rl <= 0) { e.rl = 0; const n = Math.min(g.mag - e.mag[c], e.res[c]); e.mag[c] += n; e.res[c] -= s.mode === 'dm' ? 0 : n; emit('loaded', { id: e.id }); } }
-    if (!e.rl && g.mag && e.res[c] > 0 && ((e.mag[c] < g.mag && (inp.b & RELOAD) && !(e.pb & RELOAD)) || (!e.mag[c] && !e.cd))) { e.rl = g.rl; e.sc = 0; emit('reload', { id: e.id }); }
+    e.calm = T ? 0 : (e.calm || 0) + dt; const lazy = inp.auto & 1 && e.calm > 1.3 && e.mag[c] < g.mag * 0.5;
+    if (!e.rl && g.mag && e.res[c] > 0 && (lazy || (e.mag[c] < g.mag && (inp.b & RELOAD) && !(e.pb & RELOAD)) || (!e.mag[c] && !e.cd))) { e.rl = g.rl; e.sc = 0; emit('reload', { id: e.id }); }
     if (s.sub === 'buy' || e.act > 0) return;
     for (const [bit, key, k] of [[HE, 'he', 'he'], [FLASH, 'fl', 'fl']]) if ((inp.b & bit) && !(e.pb & bit) && e[key] > 0) {
       e[key]--; const d = aimDir(e.h, e.p + 0.14); s.nades.push({ id: s.uid++, k, by: e.id, x: e.x + d[0] * 4, y: e.y - 1, z: e.z + d[2] * 4, vx: d[0] * 105 + e.vx * 0.5, vy: d[1] * 105 + 22, vz: d[2] * 105 + e.vz * 0.5, tm: 1.7 }); emit('toss', { id: e.id, k });
     }
-    if (e.rl || e.cd || e.draw || !(g.semi || g.melee ? edge || (hot && e.held > 0.32) : hot)) { e.held = hot ? (e.held || 0) + dt : 0; return; }
-    e.held = 0;
+    if (e.rl || e.cd || e.draw || !(g.semi || g.melee ? edge || self || (hot && e.held > 0.32) : hot)) { e.held = hot ? (e.held || 0) + dt : 0; return; }
+    e.held = 0; const slow = self && g.semi ? Math.max(g.cd, 0.24) : g.cd;
     if (g.melee) {
-      e.cd = g.cd; const d = aimDir(e.h, e.p); let best = null, who = null;
+      e.cd = g.cd; const d = T && T.d < g.melee ? aimDir(T.h, T.p) : aimDir(e.h, e.p); let best = null, who = null;
       for (const o of s.ents) if (!o.dead && foes(s, e, o)) { const t = hitBody(e, d, o, 2.5); if (t && t.t < g.melee && (!best || t.t < best.t)) { best = t; who = o; } }
       emit('slash', { id: e.id, hit: who ? 1 : 0 }); if (who) { const back = Math.cos(who.h - e.h) > 0.6; this.hurt(s, who, back ? 180 : g.dmg, e, 'bicak', 'govde', emit, { x: who.x, y: who.y - 3, z: who.z }); }
       return;
     }
     if (!e.mag[c]) { if (edge) emit('dry', { id: e.id }); return; }
-    e.cd = g.cd; e.mag[c]--; e.inv = 0;
+    e.cd = slow; e.mag[c]--; e.inv = 0;
     const sp = Math.hypot(e.vx, e.vz) / 40, air = e.vy ? 0.05 : 0, spread = (g.zoom && e.sc ? g.scope : g.spr) * (1 + sp * (g.mv || 1)) * (e.y - e.f < 13 ? 0.75 : 1) + e.heat * 0.55 + air;
-    const dmg = {}, L = []; let end = null;
+    // Nişan zaten düşmanın üstündeyse oyuncunun nişanı geçerli; değilse mermi kilitli düşmana gider.
+    const raw = aimDir(e.h, e.p + e.heat * 0.4), own = T && s.ents.some(o => !o.dead && foes(s, e, o) && (hitBody(e, raw, o)?.t ?? 1e9) < rayWorld(M, e.x, e.y, e.z, ...raw, 900)), aid = T && !own, ah = aid ? T.h : e.h, ap = aid ? T.p : e.p + e.heat * 0.4;
+    const wob = inp.assist > 1 ? (g.zoom && T ? 0.08 : 0.5) : 1, dmg = {}, L = []; let end = null;
     for (let i = 0; i < (g.pellets || 1); i++) {
-      const a = range(s, 0, 6.283), r = Math.sqrt(rnd(s)) * spread, d = aimDir(e.h + Math.cos(a) * r, e.p + Math.sin(a) * r + e.heat * 0.4);
+      const a = range(s, 0, 6.283), r = Math.sqrt(rnd(s)) * spread * wob, d = aimDir(ah + Math.cos(a) * r, ap + Math.sin(a) * r);
       let t = rayWorld(M, e.x, e.y, e.z, d[0], d[1], d[2], 900), who = null, part = '';
       for (const o of s.ents) if (!o.dead && foes(s, e, o)) { const q = hitBody(e, d, o, isBot(e) ? 0 : inp.assist ? 0.35 : 0); if (q && q.t < t) { t = q.t; who = o; part = q.part; } }
       L.push([+d[0].toFixed(3), +d[1].toFixed(3), +d[2].toFixed(3), +t.toFixed(1), who ? 1 : 0]);

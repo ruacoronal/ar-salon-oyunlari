@@ -58,6 +58,7 @@ function openSettings() {
 $('setform').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const k = b.parentElement.dataset.k, v = b.dataset.v; set[k] = isNaN(+v) ? v : +v; save(); applySettings(k); openSettings(); };
 function applySettings(k) {
   stage.quality(!!set.gfx); world.left = !!set.left; $('hud').classList.toggle('left', !!set.left); $('cs').style.setProperty('--x', { yesil: '#35ff4b', sari: '#ffe03a', mavi: '#4fd8ff', beyaz: '#ffffff' }[set.cross]);
+  if (room && match) layoutControls();
   if (k === 'engine' && tracker.state !== 'off') { tracker.stop(); setMode(true); }
 }
 $('setbtn').onclick = $('mset').onclick = openSettings;
@@ -161,7 +162,7 @@ function drawLobby() {
   $('blurb').textContent = fps ? HINT[sel.mode] + (sel.move === 'gercek' ? ' Çubuk yok: odada gerçekten yürür, birbirinizi vurursunuz.' : '') : g.blurb;
   $('opts').innerHTML = (fps
     ? seg('mode', 'Mod', [['bomba', 'Bomba'], ['takim', 'Takım'], ['dm', 'Herkes tek']]) + seg('map', 'Harita', [['tozlu', 'Tozlu'], ['depo', 'Depo'], ['salon', 'Salon']]) + seg('size', 'Kişi', [[1, '1v1'], [2, '2v2'], [3, '3v3'], [4, '4v4'], [5, '5v5']]) + (sel.mode === 'dm' ? '' : seg('side', 'Taraf', [['ct', 'Özel Tim'], ['t', 'Baskıncı'], ...(players.length > 1 ? [['kar', 'Karşılıklı']] : [])])) + seg('diff', 'Botlar', [[0, 'Kolay'], [1, 'Normal'], [2, 'Zor']]) + seg('move', 'Hareket', [['cubuk', 'Çubukla'], ['gercek', 'Yürüyerek']])
-    : (sel.game === 'race' ? seg('track', 'Pist', [['sahil', 'Sahil'], ['kanyon', 'Kanyon'], ['kis', 'Kış']]) + seg('laps', 'Tur', [[2, 2], [3, 3], [5, 5]]) : '') + seg('bots', 'Bot', [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4]]) + seg('area', 'Boyut', [[2.8, 'Masa'], [5, 'Halı'], [9, 'Salon']])) + seg('marker', 'İşaretçi', [[7, '7 cm'], [14, '14 cm'], [20, '20 cm']]);
+    : (sel.game === 'race' ? seg('track', 'Pist', [['sahil', 'Sahil'], ['kanyon', 'Kanyon'], ['kis', 'Kış']]) + seg('laps', 'Tur', [[2, 2], [3, 3], [5, 5]]) : '') + seg('bots', 'Bot', [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4]]) + seg('diff', 'Botlar', [[0, 'Kolay'], [1, 'Normal'], [2, 'Zor']]) + seg('area', 'Boyut', [[2.8, 'Masa'], [5, 'Halı'], [9, 'Salon']])) + seg('marker', 'İşaretçi', [[7, '7 cm'], [14, '14 cm'], [20, '20 cm']]);
   $('count').textContent = `${players.length}/${MAX}`;
   $('players').innerHTML = players.map(p => `<li><i class="dot" style="--c:${p.color}"></i>${esc(p.name)}<em>${[p.id === me && 'sen', p.id === 'h' && 'oda sahibi', p.pts && `${p.pts} kupa puanı`].filter(Boolean).join(', ')}</em></li>`).join('');
   $('toalign').hidden = !isHost; $('waithost').hidden = isHost; $('waithost').textContent = late ? 'Oyun sürüyor. Sıradakine katılacaksın.' : 'Oda sahibi oyunu seçiyor…';
@@ -242,14 +243,18 @@ function startMatch() {
   $('btnA').innerHTML = g.buttons.A; $('btnB').textContent = g.buttons.B || ''; $('btnB').hidden = !g.buttons.B; $('pops').textContent = ''; $('gauge').innerHTML = ''; $('banner').classList.remove('go');
   $('cs').hidden = $('cspads').hidden = !fps; $('hud').classList.toggle('csmode', fps);
   for (const id of ['hudmain', 'hudtime', 'board', 'gauge']) $(id).style.display = fps ? 'none' : '';
-  document.querySelector('.pads').hidden = fps || !!g.twin; $('aimzone').hidden = !g.twin; $('map').hidden = g.id !== 'race';
+  $('map').hidden = g.id !== 'race';
   fpv.lastK = fpv.y = null; if (fps) cs.open(Object.fromEntries(room.cast.map(c => [c.id, c.name])), me);
   setStageAR(stage.ar); layoutControls(); show('hud'); hudAt = 0;
-  banner(fps ? { bomba: 'BOMBA', takim: 'TAKIM', dm: 'HERKES TEK' }[room.sel.mode] : g.name, fps && room.sel.mode !== 'dm' ? TEAMS[room.cast.find(c => c.id === me).team ?? 0] : g.id === 'race' ? 'Sayı 1’deyken DRİFT’e bas' : g.twin ? 'Sağ çubukla nişan al' : 'Hazır ol', 1.6);
+  banner(fps ? { bomba: 'BOMBA', takim: 'TAKIM', dm: 'HERKES TEK' }[room.sel.mode] : g.name, fps && room.sel.mode !== 'dm' ? TEAMS[room.cast.find(c => c.id === me).team ?? 0] : tip(g.id), 1.9);
   if (useAR && !stage.ar && !camError) setMode(true).then(() => room && layoutControls());   // oyun sürerken gelmiş oyuncunun kamerası henüz kapalı
 }
 const FOLLOW = { 1: '<svg viewBox="0 0 24 24"><path d="M12 2l5 5h-3.5v3.5H17V7l5 5-5 5v-3.5h-3.5V17H17l-5 5-5-5h3.5v-3.5H7V17l-5-5 5-5v3.5h3.5V7H7z"/></svg>', 0: '<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 00-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1112 6.5a2.5 2.5 0 010 5z"/></svg>' };
+/** Oyunu tek cümlede öğret. */
+const tip = id => set.help < 2 ? { race: 'Sayı 1’deyken DRİFT’e bas', tank: 'Sağ çubukla nişan al' }[id] || 'Hazır ol' : { race: 'Parmağını sağa sola kaydır', tank: set.fire ? 'Sen sür, tank ateş etsin' : 'Sen sür, ATEŞ’e bas', collect: 'Parmağınla sür, yıldızları topla', sumo: 'Yaklaş ve ATIL’a bas', snake: 'Parmağının yönüne gider' }[id];
 function layoutControls() {
+  const id = room.sel.game, easy = set.help > 1, twin = !!GAMES[id].twin, solo = id === 'race' && easy || twin && easy && set.fire;      // solo: ekranın her yeri çubuktur
+  $('hud').classList.toggle('easy', easy); $('hud').classList.toggle('one', solo); document.querySelector('.pads').hidden = isFps() || twin && (!easy || !!set.fire); $('aimzone').hidden = !twin || easy; $('btnB').hidden = !GAMES[id].buttons.B || easy;
   const fps = isFps(), real = fps && room.sel.move === 'gercek' && stage.ar;
   $('joyzone').hidden = real; $('padjump').hidden = $('padduck').hidden = real; $('followbtn').hidden = fps || !stage.ar; $('recenter').hidden = fps || true;
   $('followbtn').innerHTML = FOLLOW[view.follow ? 1 : 0]; $('followbtn').classList.toggle('on', view.follow);
@@ -259,11 +264,11 @@ function layoutControls() {
 // Masa oyunlarında view dünyayı zeminde kaydırır/döndürür/büyütür; nişancıda oyuncu dünyada yürür.
 const view = { x: 0, z: 0, r: 0, s: 1, follow: true, fx: 0, fz: 0, touched: 0 }, look = { h: 0, p: 0 };
 const fpv = { yaw: 0, last: null, kick: 0, zoom: 1, dead: 0 };
-function resetView() { Object.assign(view, { x: 0, z: 0, r: 0, s: 1, fx: 0, fz: 0, follow: !room || room.players.length < 2 }); fpv.yaw = 0; fpv.last = null; world.orbitYaw = 0; world.zoom = 1; stage.zoom(1); if (world.root) { world.root.position.set(0, 0, 0); world.root.rotation.set(0, 0, 0); world.root.scale.setScalar(1); } }
+function resetView() { Object.assign(view, { x: 0, z: 0, r: 0, s: 1, fx: 0, fz: 0, r0: 0, lit: 0, auto: 0, anchor: null, away: 0, back: false, follow: !room || room.players.length < 2 || room.sel.game === 'race' }); fpv.yaw = 0; fpv.last = null; world.orbitYaw = 0; world.zoom = 1; stage.zoom(1); if (world.root) { world.root.position.set(0, 0, 0); world.root.rotation.set(0, 0, 0); world.root.scale.setScalar(1); } }
 /** Doğuşta harita ortasına bak. */
 function face() { const e = (match?.state || world.state)?.ents.find(q => q.id === me); if (!e || !isFps()) return; look.h = Math.atan2(e.x, e.z); look.p = 0; if (stage.ar) fpv.yaw = room.sel.move === 'gercek' ? 0 : wrap(look.h - camYaw()); }
 const eul = new Euler(), camYaw = () => eul.setFromQuaternion(tracker.quat, 'YXZ').y;
-$('followbtn').onclick = () => { view.follow = !view.follow; view.x = view.z = 0; layoutControls(); toast(view.follow ? 'Takip: dünya aracınla birlikte kayar' : 'Sabit: dünya yerde durur, telefonu çevirerek izle'); };
+$('followbtn').onclick = () => { view.follow = !view.follow; view.x = view.z = view.r = 0; view.auto = 0; view.anchor = null; view.s = 1; layoutControls(); toast(view.follow ? 'Takip: dünya aracınla birlikte kayar' : 'Sabit: dünya yerde durur, telefonu çevirerek izle'); };
 $('recenter').onclick = () => { const f = view.follow; resetView(); view.follow = f; layoutControls(); $('recenter').hidden = true; };
 
 const ray = new Raycaster(), floorPlane = new Plane(new Vector3(0, 1, 0), 0), hitA = new Vector3(), hitB = new Vector3(), ndc = new Vector2();
@@ -273,20 +278,24 @@ function gestures(dt) {
   const d = input.takeDrag(), g = input.takeGesture(), fps = isFps();
   if (fps) {
     const e = match?.state?.ents.find(q => q.id === me), scoped = e?.sc ? 0.32 : 1, k = 0.0052 * set.sens * scoped * friction(e);
-    if (stage.ar) { if (room.sel.move !== 'gercek') fpv.yaw -= d.x * 0.0062 * set.sens; } else { look.h = wrap(look.h - d.x * k); look.p = clamp(look.p - d.y * k * 0.85 * (set.invert ? -1 : 1), -1.35, 1.35); }
+    if (stage.ar) { if (room.sel.move !== 'gercek') fpv.yaw -= d.x * 0.0075 * set.sens; } else { magnet(e, d.x || d.y, dt); look.h = wrap(look.h - d.x * k); look.p = clamp(look.p - d.y * k * 0.85 * (set.invert ? -1 : 1), -1.35, 1.35); }
     return;
   }
   if (stage.ar) {
     if (d.x || d.y) { const b = onFloor(d.sx, d.sy, hitB), a = onFloor(d.sx - d.x, d.sy - d.y, hitA); if (a && b) { view.x += b.x - a.x; view.z += b.z - a.z; $('recenter').hidden = false; } }
-    if (g) { view.s = clamp(view.s * g.s, 0.35, 4); view.r -= g.r; $('recenter').hidden = false; }
+    if (g) { view.s = clamp(view.s * g.s, 0.35, 4); if (!view.follow || room.sel.game !== 'race') view.r -= g.r; $('recenter').hidden = false; }
   } else {
     if (d.x) { world.orbitYaw -= d.x * 0.007; view.touched = 1.2; }
     if (g) world.zoom = clamp(world.zoom / g.s, 0.55, 1.9);
     if (room.sel.game === 'race' && (view.touched -= dt) < 0) world.orbitYaw *= Math.exp(-dt * 4);
   }
 }
-/** Nişangâh rakibin üstündeyken dokunmatik bakış ağırlaşır. */
-function friction(e) { if (!set.assist || !coarse || !e || e.dead) return 1; const s = match.state, d = aimDir(look.h, look.p); return s.ents.some(o => !o.dead && foes(s, e, o) && hitBody(e, d, o, 2)) ? 0.5 : 1; }
+/** Nişangâh rakibe yaklaşınca dokunmatik bakış ağırlaşır, parmak durunca kendiliğinden üstüne oturur. */
+function friction(e) { return set.help && coarse && e?.tg && !e.dead ? 0.55 : 1; }
+function magnet(e, moved, dt) {
+  if (!coarse || set.help < 2 || !e?.tg || e.dead) return; const o = match.state.ents.find(q => q.id === e.tg); if (!o) return;
+  const dx = o.x - e.x, dz = o.z - e.z, k = 1 - Math.exp(-dt * (moved ? 2 : 5)); look.h = wrap(look.h + wrap(Math.atan2(-dx, -dz) - look.h) * k); look.p += (Math.atan2(o.y - 3.2 - e.y, Math.hypot(dx, dz)) - look.p) * k;
+}
 
 function placeAR(s, dt) {
   tracker.update(dt); stage.lens(0, tracker.size, tracker.focal);
@@ -303,9 +312,37 @@ function placeAR(s, dt) {
     const a = Math.cos(-fpv.yaw), b = Math.sin(-fpv.yaw), x = e.x + carry.dx, z = e.z + carry.dz; R.rotation.y = -fpv.yaw; R.position.set(c.position.x - (x * a + z * b), -(e.f || 0), c.position.z - (-x * b + z * a));
     return;
   }
-  const f = view.follow && e && match ? 1 : 0, kf = 1 - Math.exp(-dt * 6), ahead = room.sel.game === 'race' ? 0.35 : 0;
-  view.fx += ((f ? e.x + e.vx * ahead : 0) - view.fx) * kf; view.fz += ((f ? e.z + e.vz * ahead : 0) - view.fz) * kf;
+  if (view.follow && e && match) { follow(s, e, dt); return; }
+  if (view.lit !== 1) { view.lit = 1; stage.shadow(world.shade); }
+  const kf = 1 - Math.exp(-dt * 6); view.fx -= view.fx * kf; view.fz -= view.fz * kf; if (room.sel.game === 'race') view.r += (view.r0 - view.r) * kf;
   const a = Math.cos(view.r) * view.s, b = Math.sin(view.r) * view.s; R.rotation.y = view.r; R.scale.setScalar(view.s); R.position.set(view.x - (view.fx * a + view.fz * b), 0, view.z - (-view.fx * b + view.fz * a));
+}
+
+/**
+ * Takip görünümü: araç hep ekranda ve hep rahat görülecek boyda kalır.
+ * Boy, geri sayımda telefonun yüksekliğine göre ölçülüp sabitlenir. Yarışta dünya, araç hep ileri gidecek şekilde döner.
+ */
+const REACH = { race: 13, tank: 17, collect: 16, sumo: 16.5, snake: 17 }, fwd = new Vector3(), upv = new Vector3(), spot = new Vector3(), scr = new Vector3();
+function follow(s, e, dt) {
+  const c = stage.cam, R = world.root, race = room.sel.game === 'race', k = q => 1 - Math.exp(-dt * q);
+  fwd.set(0, 0, -1).applyQuaternion(c.quaternion); upv.set(0, 1, 0).applyQuaternion(c.quaternion); const down = Math.abs(fwd.y); fwd.x += upv.x * down; fwd.z += upv.z * down; fwd.y = 0; fwd.normalize();
+  // Telefonun baktığı zemin noktası; ufka bakılıyorsa makul bir uzaklıkta tut.
+  const far = c.position.y * 2.2, p = onFloor(stage.w * 0.5, stage.h * (race ? 0.62 : 0.52), hitA); if (p && Math.hypot(p.x - c.position.x, p.z - c.position.z) < far) spot.copy(p); else spot.copy(c.position).addScaledVector(fwd, far).setY(0);
+  const setup = s.phase === 'count' || !view.auto;
+  if (!view.anchor) { view.anchor = spot.clone(); view.fx = e.x; view.fz = e.z; }
+  if (setup) { view.anchor.lerp(spot, k(16)); const w = clamp(c.position.distanceTo(view.anchor) / REACH[room.sel.game], 0.4, 7); view.auto = view.auto ? view.auto + (w - view.auto) * k(6) : w; if (race) view.r = wrap(Math.atan2(fwd.x, fwd.z) - e.h); }
+  else {
+    // Sürerken araç ekranın kenarına kaçarsa dünya onu geri getirir; parmak çekiliyken etrafa bakmak serbest.
+    scr.copy(view.anchor).project(c); const out = Math.abs(scr.x) > 0.4 || scr.y > 0.35 || scr.y < -0.5 || scr.z > 1; view.away = out ? (view.away || 0) + dt : 0;
+    const drive = input.L.active || s.t < 3; if (drive || (out && view.away > 1.5)) view.back = out || view.back; else if (!out) view.back = false;
+    if (view.back || drive) { view.anchor.lerp(spot, k(out ? 9 : 2.5)); if (!out && !drive) view.back = false; }
+    if (race) view.r = wrap(view.r + wrap(Math.atan2(fwd.x, fwd.z) - e.h - view.r) * k(e.spin ? 0.6 : 5));
+  }
+  const S = view.auto * view.s, ahead = race ? 0.28 : 0.12; view.fx += (e.x + e.vx * ahead - view.fx) * k(9); view.fz += (e.z + e.vz * ahead - view.fz) * k(9);
+  if (Math.abs(S - (view.lit || 0)) > 0.12 * S) { view.lit = S; stage.shadow((race ? 13 : world.shade) * S, view.anchor.x, view.anchor.z); }
+  // Parmakla kaydırılan görünüm, sürmeye başlayınca yavaşça geri oturur.
+  if (input.L.active) { view.x *= 1 - k(1.5); view.z *= 1 - k(1.5); }
+  const a = Math.cos(view.r) * S, b = Math.sin(view.r) * S; R.rotation.y = view.r; R.scale.setScalar(S); R.position.set(view.anchor.x + view.x - (view.fx * a + view.fz * b), LIFT * (S - 1), view.anchor.z + view.z - (-view.fx * b + view.fz * a));
 }
 
 function finish(standings) {
@@ -331,23 +368,26 @@ $('tolobby').onclick = () => { room.stage = 'lobby'; publish(); };
 const right = new Vector3();
 function toWorld(x, y) { right.set(1, 0, 0).applyQuaternion(stage.cam.quaternion).setY(0).normalize(); const X = right.x * x - right.z * y, Z = right.z * x + right.x * y, r = stage.ar ? -view.r : 0, a = Math.cos(r), b = Math.sin(r); return [X * a + Z * b, -X * b + Z * a]; }
 function readInput() {
-  const i = input.read(), g = room.sel.game;
+  const i = input.read(), g = room.sel.game, help = { assist: set.help, auto: set.fire | set.shop << 1 };
   if (g === 'race') {
-    if (stage.ar && set.steer === 'yon') { const [x, y] = toWorld(i.x, i.y); return { x, y, b: i.b, dir: 1 }; }
-    return { x: clamp(i.x * 1.15, -1, 1), y: i.y > 0.75 ? -1 : 1, b: i.b };
+    // Dünya aracın arkasından izleniyorsa sağ her zaman sağdır; dışarıdan izleniyorsa çubuk ekrandaki yönü gösterir.
+    if (stage.ar && !view.follow && (set.help > 1 || set.steer === 'yon')) { const [x, y] = toWorld(i.x, i.y); return { x, y, b: i.b, dir: 1, assist: set.help }; }
+    return { x: clamp(i.x * 1.15, -1, 1), y: i.y > 0.75 && set.help < 2 ? -1 : 1, b: i.b, assist: set.help };
   }
   if (g === 'fps') {
-    const base = { x: i.x, y: -i.y, b: i.b, assist: coarse && set.assist ? 1 : 0, c: carry.c || undefined };
+    // Bomba kurma/sökme bir dokunuşla başlar, yürüyünce ya da düğme kaybolunca bırakılır.
+    if (input.toggles & 32 && (Math.hypot(i.x, i.y) > 0.35 || $('paduse').hidden)) { input.toggles &= ~32; i.b &= ~32; $('paduse').classList.remove('down'); }
+    const base = { x: i.x, y: -i.y, b: i.b, ...(coarse ? help : {}), c: carry.c || undefined };
     if (!stage.ar) return { ...base, h: look.h, p: look.p };
     const c = stage.cam, e = eul.setFromQuaternion(c.quaternion, 'YXZ'); look.h = wrap(e.y + fpv.yaw); look.p = e.x; if (!tracker.locked) base.b &= ~1;
     const eye = Math.round(clamp(c.position.y, 5, 21) * 10) / 10;
     return room.sel.move === 'gercek' ? { ...base, x: 0, y: 0, h: look.h, p: look.p, eye, abs: [c.position.x, c.position.z] } : { ...base, h: look.h, p: look.p, eye: i.b & 8 ? CROUCH_EYE : eye, dx: carry.dx, dz: carry.dz };
   }
-  const [x, y] = toWorld(i.x, i.y), o = { x, y, b: i.b };
+  const [x, y] = toWorld(i.x, i.y), o = { x, y, b: i.b, ...help };
   if (GAMES[g].twin) { let ax = i.ax, ay = i.ay; if (!coarse && !ax && !ay && world.mouse) { ax = world.mouse[0]; ay = world.mouse[1]; } [o.ax, o.ay] = toWorld(ax, ay); }
   return o;
 }
-const CROUCH_EYE = 11;
+const CROUCH_EYE = 11; 
 
 // Klavye kısayolları (nişancı)
 input.onKey = (k, down) => {

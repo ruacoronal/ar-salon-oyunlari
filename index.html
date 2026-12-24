@@ -53,7 +53,7 @@
     <canvas id="radar" width="220" height="220"></canvas>
     <button id="cstime" aria-label="Skor tablosu"></button>
     <ol id="feed"></ol>
-    <div id="cscross"><i></i><i></i><i></i><i></i></div><div id="hitmark"></div><div id="dmgdir"></div>
+    <div id="cscross"><i></i><i></i><i></i><i></i></div><div id="hitmark"></div><div id="dmgdir"></div><div id="foedir" hidden></div>
     <div id="scope" hidden><i></i><i></i></div>
     <div id="spec"></div>
     <div id="progress" hidden><i></i></div>
@@ -78,7 +78,7 @@
     <button class="pad" id="padscope" data-b="16" aria-label="Dürbün" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 1v8M12 15v8M1 12h8M15 12h8" stroke="currentColor" stroke-width="2"/></svg></button>
     <button class="pad" id="padhe" data-b="64" aria-label="El bombası" hidden><img src="assets/w-he.webp" alt=""></button>
     <button class="pad" id="padfl" data-b="128" aria-label="Flaş" hidden><img src="assets/w-flas.webp" alt=""></button>
-    <button class="pad" id="paduse" data-b="32" hidden></button>
+    <button class="pad" id="paduse" data-b="32" data-toggle hidden></button>
   </div>
   <div id="buy" hidden><header><h2>Satın al</h2><b id="buycash"></b><button class="icon" id="buyclose" aria-label="Kapat">✕</button></header><div id="buylist"></div></div>
   <div id="scores" hidden></div>
@@ -90,7 +90,7 @@
 </main>
 
 <dialog id="menudlg"><h2>Menü</h2><button class="btn" id="mview"></button><button class="btn" id="msound"></button><button class="btn" id="mset">Ayarlar</button><button class="btn danger" id="mquit"></button><button class="btn main" data-close>Devam et</button></dialog>
-<dialog id="how"><h2>Nasıl oynanır?</h2><ol><li>İşaretçi kâğıdını halının ortasına düz koy. Yazıcın yoksa başka bir ekranda tam ekran aç.</li><li>Biri <b>Oda kur</b>’a basar, kodu söyler; diğerleri kodla katılır.</li><li>Herkes telefonunu kâğıda doğrultur. Oyun herkesin telefonunda aynı yere kurulur.</li><li>Kâğıt bulununca zemin haritası çıkar. Telefonu sağa sola çevir, dünyanın devamı orada.</li><li>Nişancıda telefonu çevirerek nişan al, sol çubukla yürü, ekranı kaydırarak dön. Diğer oyunlarda ekranı kaydırıp iki parmakla yakınlaştırabilirsin.</li></ol><p>Kâğıt ya da kamera yoksa “Kamerasız” seçeneğiyle aynı odada oynayabilirsin.</p><p class="credit">Oda takibi: <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">8th Wall Engine</a> © Niantic Spatial, Inc. “Olduğu gibi” sunulur, garanti verilmez.</p><button class="btn main" data-close>Anladım</button></dialog>
+<dialog id="how"><h2>Nasıl oynanır?</h2><ol><li>İşaretçi kâğıdını halının ortasına düz koy. Yazıcın yoksa başka bir ekranda tam ekran aç.</li><li>Biri <b>Oda kur</b>’a basar, kodu söyler; diğerleri kodla katılır.</li><li>Herkes telefonunu kâğıda doğrultur. Oyun herkesin telefonunda aynı yere kurulur.</li><li>Kâğıt bulununca zemin haritası çıkar. Telefonu sağa sola çevir, dünyanın devamı orada.</li><li>Nişancıda düşmana doğru dön, silah kendi ateş eder; sol çubukla yürü. Diğer oyunlarda parmağını ekrana koyup gitmek istediğin yöne kaydır. Daha zorunu istersen Ayarlar’dan kontrol yardımını azalt.</li></ol><p>Kâğıt ya da kamera yoksa “Kamerasız” seçeneğiyle aynı odada oynayabilirsin.</p><p class="credit">Oda takibi: <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">8th Wall Engine</a> © Niantic Spatial, Inc. “Olduğu gibi” sunulur, garanti verilmez.</p><button class="btn main" data-close>Anladım</button></dialog>
 <dialog id="sets"><h2>Ayarlar</h2><div id="setform" class="opts"></div><button class="btn main" data-close>Tamam</button></dialog>
 <dialog id="msg"><h2 id="msgt"></h2><p id="msgp"></p><button class="btn main" data-close>Tamam</button></dialog>
 <div id="busy" hidden><div class="spin"></div><p></p></div>

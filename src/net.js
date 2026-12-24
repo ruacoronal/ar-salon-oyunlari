@@ -2,7 +2,7 @@
 import { Peer } from '../vendor/peerjs.min.js';
 import { MAX } from './sim/index.js';
 
-export const VERSION = 3;
+export const VERSION = 4;
 const PREFIX = 'arsalon2-';
 const ALPHA = 'ABCDEFGHJKLMNPRSTUVYZ23456789';
 const PING = 2000, DEAD = 9000;

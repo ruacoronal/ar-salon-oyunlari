@@ -3,13 +3,14 @@ const KEYS = { fps: { KeyR: 2, Space: 4, ControlLeft: 8, KeyC: 8, KeyZ: 16, KeyE
 
 class Stick {
   constructor(zone, base, knob) {
-    let id = null, ox = 0, oy = 0; const R = 54; this.x = this.y = 0; this.active = false;
+    let id = null, ox = 0, oy = 0, bx = 0, by = 0; const R = 46; this.x = this.y = 0; this.active = false;
     this.home = () => { id = null; this.x = this.y = 0; this.active = false; base.style.transform = ''; knob.style.transform = ''; base.classList.remove('on'); };
-    const move = e => { let dx = e.clientX - ox, dy = e.clientY - oy; const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; } const m = Math.min(1, d / R), k = m < 0.12 ? 0 : (m - 0.12) / 0.88 / (Math.hypot(dx, dy) || 1); this.x = dx * k; this.y = dy * k; knob.style.transform = `translate(${dx}px,${dy}px)`; };
+    const move = e => { let dx = e.clientX - ox, dy = e.clientY - oy; const d = Math.hypot(dx, dy); if (d > R) { ox += dx * (1 - R / d); oy += dy * (1 - R / d); dx *= R / d; dy *= R / d; base.style.transform = `translate(${ox - bx}px,${oy - by}px)`; }      // taban parmağın peşinden gelir: yön değiştirmek için geri dönmek gerekmez
+      const m = Math.min(1, d / R), k = m < 0.12 ? 0 : (m - 0.12) / 0.88 / (Math.hypot(dx, dy) || 1); this.x = dx * k; this.y = dy * k; knob.style.transform = `translate(${dx}px,${dy}px)`; };
     zone.addEventListener('pointerdown', e => {
       if (id !== null) return; id = e.pointerId; zone.setPointerCapture(id); base.style.transform = ''; this.active = true;
       const b = base.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, near = Math.hypot(e.clientX - cx, e.clientY - cy) < b.width * 0.6;
-      ox = near ? cx : e.clientX; oy = near ? cy : e.clientY; base.style.transform = `translate(${ox - cx}px,${oy - cy}px)`; base.classList.add('on'); move(e);
+      ox = near ? cx : e.clientX; oy = near ? cy : e.clientY; bx = cx; by = cy; base.style.transform = `translate(${ox - cx}px,${oy - cy}px)`; base.classList.add('on'); move(e);
     });
     zone.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(n, e => { if (e.pointerId === id) this.home(); });

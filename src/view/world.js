@@ -33,7 +33,7 @@ export class World {
     this.root = new T.Group(); this.stage.root.add(this.root);
     this.ents = new Map(); this.pools = {}; this.anim = []; this.theme = THEMES[game === 'race' ? state.track : game];
     this.sparks = new Sparks(this.root); this.beams = []; this.fps = null; this.orbitYaw = 0; this.zoom = 1;
-    this.stage.shadow(game === 'fps' ? 170 : game === 'race' ? 27 : 15);
+    this.stage.shadow(this.shade = game === 'fps' ? 170 : game === 'race' ? 27 : 15);
     this.floor = new T.Group(); this.root.add(this.floor);        // yalnız 3B modda görünen ufuk
     this[game === 'race' ? 'buildRace' : game === 'fps' ? 'buildFps' : 'buildDisc'](state);
     this.horizon(); this.setAR(ar);
@@ -208,7 +208,7 @@ export class World {
         if (o.model.turret) { o.ta = wrap((o.ta ?? e.a) + wrap(e.a - (o.ta ?? e.a)) * k); o.model.turret.rotation.y = o.ta - o.body.rotation.y; o.flash = Math.max(0, o.flash - dt * 6); o.model.gun.position.z = 0.16 - o.flash * 0.14; }
       }
       if (o.tag) {   // etiket ekranda hep aynı boyda kalsın; dibimizdeyken büyümesin
-        const w = this.stage.cam.position.distanceTo(o.g.position) * Math.tan(T.MathUtils.degToRad(this.stage.cam.fov) / 2) * 2 * 17 / this.stage.h;
+        const w = this.stage.cam.position.distanceTo(o.g.getWorldPosition(this._v ||= V())) / this.root.scale.x * Math.tan(T.MathUtils.degToRad(this.stage.cam.fov) / 2) * 2 * 17 / this.stage.h;
         o.tag.scale.set(w * 4, w, 1);
       }
       if (o.tail) this.syncTail(o, e);
@@ -285,7 +285,7 @@ export class World {
     if (g === 'fps') { if (look) { cam.position.set(look.x, look.y, look.z); cam.quaternion.setFromEuler(new T.Euler(look.p, look.h, look.roll || 0, 'YXZ')); } return; }
     const C = this._cam ||= { p: null, l: V(0, 0, 0), h: me?.h || 0 }, tall = this.stage.h > this.stage.w;
     let p, l;
-    if (g === 'race' && me) { C.h = wrap(C.h + wrap(me.h - C.h) * (1 - Math.exp(-dt * 5))); const a = C.h + this.orbitYaw, s = Math.sin(a), c = Math.cos(a), b = (tall ? 4.9 : 3.9) * this.zoom; p = V(me.x - s * b, (tall ? 3.1 : 2.3) * this.zoom + me.y * 0.6, me.z - c * b); l = V(me.x + s * 2.8, 0.5 + me.y * 0.7, me.z + c * 2.8); }
+    if (g === 'race' && me) { C.h = wrap(C.h + wrap(me.h - C.h) * (1 - Math.exp(-dt * 5))); const a = C.h + this.orbitYaw, s = Math.sin(a), c = Math.cos(a), b = (tall ? 5.6 : 4.4) * this.zoom; p = V(me.x - s * b, (tall ? 4 : 2.9) * this.zoom + me.y * 0.6, me.z - c * b); l = V(me.x + s * 3.6, 0.5 + me.y * 0.7, me.z + c * 3.6); }
     else { const f = me || { x: 0, z: 0 }, q = tall ? 0.8 : 0.55, H = (tall ? 15.5 : 11.5) * this.zoom, D = (tall ? 10.5 : 9.5) * this.zoom, a = this.orbitYaw; l = V(f.x * q, 0, f.z * q + (tall ? 0.2 : 0.8)); p = V(l.x + Math.sin(a) * D, H, l.z + Math.cos(a) * D); }
     const k = 1 - Math.exp(-dt * 9);
     if (!C.p) { C.p = p; C.l.copy(l); } else { C.p.lerp(p, k); C.l.lerp(l, k); }
